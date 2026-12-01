@@ -3279,7 +3279,15 @@ function renderHands() {
 // FIREBASE REALTIME MULTIPLAYER ARENA ENGINE
 // ==========================================
 // İsterseniz kendi Firebase projenizin bilgilerini doğrudan buraya yazabilirsiniz:
-const DEFAULT_FIREBASE_CONFIG = null;
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAn5nIKJIvgNDapsBbg-MzX1uB35l6bYd4",
+  authDomain: "shogi-9ebae.firebaseapp.com",
+  databaseURL: "https://shogi-9ebae-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "shogi-9ebae",
+  storageBucket: "shogi-9ebae.firebasestorage.app",
+  messagingSenderId: "240068463374",
+  appId: "1:240068463374:web:8e1947231be1de9928a55f"
+};
 
 let fbApp = null;
 let fbAuth = null;
@@ -3618,6 +3626,10 @@ if ("serviceWorker" in navigator) {
 window.addEventListener("DOMContentLoaded", () => {
     loadUserProfile();
     startAIGame();
+    if (DEFAULT_FIREBASE_CONFIG) {
+        document.getElementById("fbConfigInput").value = JSON.stringify(DEFAULT_FIREBASE_CONFIG, null, 2);
+        connectFirebase(DEFAULT_FIREBASE_CONFIG);
+    }
 });
 </script>
 </body>
