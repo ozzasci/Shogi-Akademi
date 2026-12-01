@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shogi-akademi-v121';
+const CACHE_NAME = 'shogi-akademi-v1421';
 const ASSETS = [
   './',
   './index.html',
