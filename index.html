@@ -517,6 +517,64 @@
             color: var(--promo-red);
         }
 
+        /* PIECE COLOR SCHEMES (Preventing Sente/Gote Confusion) */
+        /* Mode 2: Kontrast (Senin taşların açık ahşap, rakibin taşları koyu ceviz/siyah tonlu) */
+        body[data-piece-theme="contrast"] .koma.sente {
+            background: linear-gradient(180deg, #fff3d6 0%, #f0c987 100%);
+            color: #1c1917;
+        }
+        body[data-piece-theme="contrast"] .koma.gote {
+            background: linear-gradient(180deg, #3f2e21 0%, #261a12 100%);
+            color: #f5e6d3;
+        }
+        body[data-piece-theme="contrast"] .koma.gote.promoted {
+            color: #fca5a5;
+        }
+
+        /* Mode 3: Mavi / Kırmızı Takım (Eğitim & Yüksek Ayırt Edicilik) */
+        body[data-piece-theme="team"] .koma.sente {
+            background: linear-gradient(180deg, #dbeafe 0%, #93c5fd 100%);
+            color: #1e3a8a;
+        }
+        body[data-piece-theme="team"] .koma.gote {
+            background: linear-gradient(180deg, #fee2e2 0%, #fca5a5 100%);
+            color: #7f1d1d;
+        }
+        body[data-piece-theme="team"] .koma.promoted {
+            text-decoration: underline;
+            color: #b91c1c;
+        }
+        body[data-piece-theme="team"] .koma.gote.promoted {
+            color: #fef08a;
+            background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+        }
+
+        /* Mode 4: Yeşim / Kehribar */
+        body[data-piece-theme="jade"] .koma.sente {
+            background: linear-gradient(180deg, #d1fae5 0%, #6ee7b7 100%);
+            color: #064e3b;
+        }
+        body[data-piece-theme="jade"] .koma.gote {
+            background: linear-gradient(180deg, #fef3c7 0%, #fcd34d 100%);
+            color: #78350f;
+        }
+        body[data-piece-theme="jade"] .koma.promoted {
+            color: #dc2626;
+        }
+
+        /* Mode 5: Fildişi / Obsidyen (Satranç Tarzı Beyaz-Siyah) */
+        body[data-piece-theme="chess"] .koma.sente {
+            background: linear-gradient(180deg, #ffffff 0%, #e5e7eb 100%);
+            color: #111827;
+        }
+        body[data-piece-theme="chess"] .koma.gote {
+            background: linear-gradient(180deg, #374151 0%, #111827 100%);
+            color: #f9fafb;
+        }
+        body[data-piece-theme="chess"] .koma.gote.promoted {
+            color: #f87171;
+        }
+
         .koma-kanji {
             font-size: clamp(0.95rem, 3.6vw, 1.35rem);
             line-height: 1;
@@ -1145,7 +1203,7 @@
 
     </style>
 </head>
-<body class="show-hints" data-app-theme="default" data-board-theme="kaya">
+<body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast">
 
 <header>
     <div class="brand">
@@ -1271,6 +1329,10 @@
                     </div>
 
                     <div class="chat-box" id="arenaChatBox"></div>
+                    <div style="display:flex; gap:6px; margin-bottom:6px;">
+                        <input type="text" id="arenaChatInput" class="text-input" style="margin:0; padding:6px 10px; font-size:0.8rem;" placeholder="Rakibine mesaj yaz..." maxlength="160" onkeydown="if(event.key==='Enter') sendCustomArenaChat()">
+                        <button class="btn" style="padding:6px 12px; font-size:0.78rem; white-space:nowrap;" onclick="sendCustomArenaChat()">Gönder</button>
+                    </div>
                     <div class="quick-emotes">
                         <button class="emote-btn" onclick="sendArenaChat('Onegaishimasu! (İyi oyunlar 🙇)')">🙇 İyi Oyunlar</button>
                         <button class="emote-btn" onclick="sendArenaChat('Güzel hamle! 👏')">👏 Güzel Hamle</button>
@@ -1557,6 +1619,28 @@
             </div>
 
             <div class="card">
+                <h2>♟️ Taş Rengi & Taraf Ayrımı (Sente / Gote)</h2>
+                <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:6px;">Taşların karışmaması için kendi taşların (alttaki) ile rakip taşların (üstteki) renk ayrımını seç:</p>
+                <div class="theme-grid">
+                    <button class="theme-swatch-btn active" id="pieceTheme-contrast" onclick="setPieceTheme('contrast')">
+                        <span class="swatch-dot" style="background:linear-gradient(90deg, #f5d59b 50%, #3f2e21 50%);"></span> Açık / Koyu Ahşap
+                    </button>
+                    <button class="theme-swatch-btn" id="pieceTheme-chess" onclick="setPieceTheme('chess')">
+                        <span class="swatch-dot" style="background:linear-gradient(90deg, #ffffff 50%, #1f2937 50%);"></span> Fildişi / Siyah (Satranç)
+                    </button>
+                    <button class="theme-swatch-btn" id="pieceTheme-team" onclick="setPieceTheme('team')">
+                        <span class="swatch-dot" style="background:linear-gradient(90deg, #93c5fd 50%, #fca5a5 50%);"></span> Mavi / Kırmızı Takım
+                    </button>
+                    <button class="theme-swatch-btn" id="pieceTheme-jade" onclick="setPieceTheme('jade')">
+                        <span class="swatch-dot" style="background:linear-gradient(90deg, #6ee7b7 50%, #fcd34d 50%);"></span> Yeşim / Kehribar
+                    </button>
+                    <button class="theme-swatch-btn" id="pieceTheme-classic" onclick="setPieceTheme('classic')">
+                        <span class="swatch-dot" style="background:#e5b87b;"></span> Geleneksel Tek Renk
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
                 <h2>🔊 Ses, Telaffuz ve Görünüm Ayarları</h2>
                 
                 <div class="setting-row">
@@ -1635,6 +1719,7 @@ const DEFAULT_USER = {
     prefs: {
         appTheme: "default",
         boardTheme: "kaya",
+        pieceTheme: "contrast",
         sound: true,
         speechLang: "tr-TR",
         moveSpeech: false,
@@ -1802,6 +1887,16 @@ function setBoardTheme(boardName) {
     saveUserProfile();
 }
 
+function setPieceTheme(pieceThemeName) {
+    SoundEngine.playSelect();
+    document.body.setAttribute("data-piece-theme", pieceThemeName);
+    userProfile.prefs.pieceTheme = pieceThemeName;
+    document.querySelectorAll("[id^='pieceTheme-']").forEach(btn => btn.classList.remove("active"));
+    const activeBtn = document.getElementById("pieceTheme-" + pieceThemeName);
+    if (activeBtn) activeBtn.classList.add("active");
+    saveUserProfile();
+}
+
 function savePreferences() {
     userProfile.prefs.sound = document.getElementById("toggleSound").checked;
     userProfile.prefs.speechLang = document.getElementById("selectSpeechLang").value;
@@ -1816,7 +1911,12 @@ function applyUserPreferencesToUI() {
     const p = userProfile.prefs;
     document.body.setAttribute("data-app-theme", p.appTheme);
     document.body.setAttribute("data-board-theme", p.boardTheme);
+    document.body.setAttribute("data-piece-theme", p.pieceTheme || "contrast");
     document.body.classList.toggle("show-hints", p.hints);
+
+    document.querySelectorAll("[id^='pieceTheme-']").forEach(btn => btn.classList.remove("active"));
+    const pb = document.getElementById("pieceTheme-" + (p.pieceTheme || "contrast"));
+    if (pb) pb.classList.add("active");
 
     document.querySelectorAll("[id^='appTheme-']").forEach(btn => btn.classList.remove("active"));
     const ab = document.getElementById("appTheme-" + p.appTheme);
@@ -3756,7 +3856,7 @@ function subscribeToArenaRoom() {
         // Render chat
         const chatBox = document.getElementById("arenaChatBox");
         if (data.chat && Array.isArray(data.chat)) {
-            chatBox.innerHTML = data.chat.slice(-15).map(c => `<div><strong>${c.sender}:</strong> ${c.text}</div>`).join("");
+            chatBox.innerHTML = data.chat.slice(-25).map(c => `<div><strong>${escapeChatHtml(c.sender)}:</strong> ${escapeChatHtml(c.text)}</div>`).join("");
             chatBox.scrollTop = chatBox.scrollHeight;
         }
 
@@ -3815,13 +3915,30 @@ function syncMoveToFirebase(notation) {
     });
 }
 
+function escapeChatHtml(str) {
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+
+function sendCustomArenaChat() {
+    const inputEl = document.getElementById("arenaChatInput");
+    if (!inputEl) return;
+    const text = inputEl.value.trim();
+    if (!text) return;
+    inputEl.value = "";
+    sendArenaChat(text);
+}
+
 function sendArenaChat(msg) {
     if (!arenaRoomRef) return;
     SoundEngine.playSelect();
     arenaRoomRef.child("chat").once("value").then((snap) => {
         const list = snap.val() || [];
         list.push({ sender: userProfile.username || "Oyuncu", text: msg });
-        arenaRoomRef.child("chat").set(list.slice(-25));
+        arenaRoomRef.child("chat").set(list.slice(-35));
     });
 }
 
