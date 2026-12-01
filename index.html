@@ -1,0 +1,2416 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#090d16">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="manifest.json">
+    <title>Zihin Atölyesi — Hafıza, Dikkat ve Zeka Oyunları</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+                    colors: { slate: { 950: '#090d16' } }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --accent-1: #6366f1;
+            --accent-2: #8b5cf6;
+            --bg-glow-1: rgba(79, 70, 229, 0.16);
+            --bg-glow-2: rgba(16, 185, 129, 0.11);
+        }
+        * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background-color: #090d16;
+            background-image:
+                radial-gradient(at 0% 0%, var(--bg-glow-1) 0px, transparent 52%),
+                radial-gradient(at 100% 100%, var(--bg-glow-2) 0px, transparent 52%);
+            background-attachment: fixed;
+            color: #f8fafc;
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow-x: hidden;
+        }
+        body.large-text { font-size: 112%; }
+        .screen { display: none; animation: screenFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .screen.active { display: flex; }
+        @keyframes screenFadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            50% { transform: translateX(6px); }
+            75% { transform: translateX(-4px); }
+        }
+        .animate-shake { animation: shake 0.3s ease both; }
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+        .animate-pop { animation: pop 0.22s ease; }
+        .matrix-tile, .schulte-cell, .nback-cell, .corsi-cell {
+            transition: transform 0.13s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, opacity 0.2s ease;
+        }
+        .matrix-tile.preview-lit, .corsi-cell.lit {
+            background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+            border-color: #a5b4fc;
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.55);
+            transform: scale(1.03);
+        }
+        .matrix-tile.found-lit {
+            background: linear-gradient(135deg, #10b981, #34d399);
+            border-color: #6ee7b7;
+        }
+        .matrix-tile.wrong-lit {
+            background: linear-gradient(135deg, #ef4444, #f87171);
+            border-color: #fca5a5;
+        }
+        .nback-cell.lit {
+            background: linear-gradient(135deg, #06b6d4, #6366f1);
+            border-color: #67e8f9;
+            box-shadow: 0 0 24px rgba(6, 182, 212, 0.55);
+            transform: scale(1.03);
+        }
+        .vocab-card-scene { perspective: 900px; }
+        .vocab-card-inner {
+            position: relative; width: 100%; height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .vocab-card-scene.is-flipped .vocab-card-inner { transform: rotateY(180deg); }
+        .vocab-card-face {
+            position: absolute; inset: 0;
+            backface-visibility: hidden; -webkit-backface-visibility: hidden;
+            border-radius: 0.9rem;
+        }
+        .vocab-card-back { transform: rotateY(180deg); }
+        .drawer-backdrop { transition: opacity 0.22s ease; }
+        .drawer-panel { transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1); }
+        canvas { touch-action: none; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start antialiased">
+
+<!-- Yan Menü Çekmecesi (Drawer) -->
+<div id="nav-drawer-wrap" class="fixed inset-0 z-50 hidden">
+    <div id="nav-drawer-backdrop" onclick="App.closeDrawer()" class="drawer-backdrop fixed inset-0 bg-slate-950/80 backdrop-blur-sm opacity-0"></div>
+    <aside id="nav-drawer-panel" class="drawer-panel fixed top-0 left-0 bottom-0 w-72 max-w-[84vw] bg-slate-900 border-r border-slate-800 p-4 flex flex-col justify-between overflow-y-auto -translate-x-full shadow-2xl">
+        <div>
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl flex items-center justify-center text-white font-black text-sm" style="background:linear-gradient(135deg,var(--accent-1),var(--accent-2))">ZA</span>
+                    <div>
+                        <p class="text-sm font-extrabold text-white">Zihin Atölyesi</p>
+                        <p class="text-[11px] text-slate-400">18 Modül • Tam Paket</p>
+                    </div>
+                </div>
+                <button onclick="App.closeDrawer()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center">✕</button>
+            </div>
+
+            <button onclick="App.closeDrawer(); App.goHome()" class="w-full text-left px-3 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-xs font-bold text-white mb-2 flex items-center gap-2">
+                <span>🏠</span> Ana Ekran
+            </button>
+
+            <button onclick="App.closeDrawer(); DailyWorkout.start()" class="w-full text-left px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-indigo-500/20 border border-amber-500/35 text-xs font-extrabold text-amber-200 mb-2 flex items-center justify-between">
+                <span>🔥 Günlük Antrenman (3/3)</span>
+                <span class="text-[10px] bg-amber-500/25 px-1.5 py-0.5 rounded">+100 XP</span>
+            </button>
+
+            <button onclick="App.closeDrawer(); App.openModule('duel')" class="w-full text-left px-3 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs font-extrabold text-rose-200 mb-3 flex items-center justify-between">
+                <span>⚔️ Çok Oyunculu Düello</span>
+                <span class="text-[10px] text-rose-300">2 Kişi</span>
+            </button>
+
+            <div id="drawer-module-list" class="space-y-3"></div>
+        </div>
+
+        <div class="pt-3 mt-4 border-t border-slate-800 space-y-2">
+            <button onclick="App.closeDrawer(); App.openModule('settings')" class="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-2">
+                <span>⚙️</span> Ayarlar & Tema & Destek
+            </button>
+        </div>
+    </aside>
+</div>
+
+<!-- Ana Konteyner -->
+<div id="app" class="w-full max-w-xl min-h-screen flex flex-col px-3.5 sm:px-4 py-3.5 sm:py-5 relative">
+
+    <!-- Üst Çubuk -->
+    <header class="flex items-center justify-between mb-4 gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+            <button onclick="App.openDrawer()" class="w-10 h-10 shrink-0 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 flex items-center justify-center text-slate-200 active:scale-95" title="Menü">
+                ☰
+            </button>
+            <button id="btn-back-home" onclick="App.goHome()" class="hidden w-10 h-10 shrink-0 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-700/80 items-center justify-center text-slate-200 active:scale-95" title="Ana Ekran">
+                ←
+            </button>
+            <div onclick="App.goHome()" class="cursor-pointer min-w-0">
+                <h1 class="text-base sm:text-lg font-extrabold text-white truncate leading-tight">Zihin Atölyesi</h1>
+                <p id="header-subtitle" class="text-[11px] text-slate-400 font-medium truncate">Hafıza, Dikkat & Oyun</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="App.openModule('duel')" class="h-10 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-200 text-xs font-extrabold flex items-center gap-1 active:scale-95" title="2 Kişilik Düello">
+                <span>⚔️</span><span class="hidden sm:inline">Düello</span>
+            </button>
+            <button id="btn-sound-toggle" onclick="App.toggleSound()" class="w-10 h-10 rounded-xl bg-slate-800/85 hover:bg-slate-700 border border-slate-700/70 flex items-center justify-center text-slate-200 active:scale-95" title="Ses"></button>
+            <button onclick="App.openModule('settings')" class="w-10 h-10 rounded-xl bg-slate-800/85 hover:bg-slate-700 border border-slate-700/70 flex items-center justify-center text-slate-200 active:scale-95" title="Ayarlar">
+                ⚙️
+            </button>
+        </div>
+    </header>
+
+    <!-- Günlük Antrenman Aktif Şeridi -->
+    <div id="daily-banner" class="hidden mb-3.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-indigo-500/15 to-emerald-500/15 border border-amber-500/35 px-3.5 py-2.5 items-center justify-between gap-2">
+        <div class="min-w-0">
+            <p class="text-[11px] font-extrabold text-amber-300 uppercase tracking-wider">🔥 Günlük Antrenman Seansı</p>
+            <p id="daily-banner-text" class="text-xs font-bold text-white truncate">Adım 1/3</p>
+        </div>
+        <button onclick="DailyWorkout.cancel()" class="px-2.5 py-1 rounded-lg bg-slate-800/90 text-[11px] font-bold text-slate-300 hover:text-white shrink-0">Çık</button>
+    </div>
+
+    <!-- ==================== EKRAN 1: ANA MENÜ ==================== -->
+    <main id="screen-home" class="screen active flex-col gap-4 flex-1">
+        <!-- Profil & XP Kartı -->
+        <section class="rounded-3xl bg-slate-900/90 border border-slate-800 p-4 sm:p-5 shadow-xl relative overflow-hidden">
+            <div class="flex items-start justify-between gap-3 mb-3.5">
+                <div>
+                    <div class="flex items-center gap-2 mb-1.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                            Seviye <span id="home-level">1</span>
+                        </span>
+                        <span id="home-player-name" class="text-xs font-bold text-slate-300">Oyuncu</span>
+                    </div>
+                    <h2 id="home-rank-title" class="text-2xl font-black text-white tracking-tight">Çırak</h2>
+                    <p id="home-next-rank" class="text-xs text-slate-400">Sonraki ünvan: Gözlemci</p>
+                </div>
+                <div class="flex flex-col items-end">
+                    <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 text-amber-300">
+                        <span>🔥</span>
+                        <span id="home-streak" class="text-lg font-extrabold leading-none">0</span>
+                        <span class="text-xs font-semibold">Gün</span>
+                    </div>
+                    <span id="home-today-badge" class="text-[11px] text-slate-400 mt-1.5 font-medium">Bugün 1 egzersiz yap</span>
+                </div>
+            </div>
+            <div class="space-y-1">
+                <div class="flex justify-between text-xs font-semibold">
+                    <span class="text-slate-300"><span id="home-xp" class="text-white font-bold">0</span> XP</span>
+                    <span id="home-xp-target" class="text-slate-400">150 XP</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-800 overflow-hidden p-0.5">
+                    <div id="home-xp-bar" class="h-full rounded-full transition-all duration-500" style="width:0%;background:linear-gradient(90deg,var(--accent-1),#10b981)"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Günlük Antrenman + Düello Hızlı Kartları -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="rounded-2xl bg-gradient-to-br from-amber-500/15 via-slate-900 to-indigo-500/15 border border-amber-500/30 p-3.5 flex flex-col justify-between gap-2.5">
+                <div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-amber-300">🔥 Günlük Antrenman</span>
+                        <span id="daily-status-pill" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200">+100 XP</span>
+                    </div>
+                    <p id="daily-card-desc" class="text-[11px] text-slate-300 mt-1">Bugünün 3 özel egzersizini tamamla, bonus XP kap.</p>
+                </div>
+                <button id="btn-daily-start" onclick="DailyWorkout.start()" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs transition active:scale-95">
+                    Antrenmana Başla
+                </button>
+            </div>
+
+            <div class="rounded-2xl bg-gradient-to-br from-rose-500/15 via-slate-900 to-violet-500/15 border border-rose-500/30 p-3.5 flex flex-col justify-between gap-2.5">
+                <div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-rose-300">⚔️ Çok Oyunculu Düello</span>
+                        <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200">2 Kişi</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 mt-1">Arkadaşınla aynı cihazda sırayla yarış veya oda kodu paylaş.</p>
+                </div>
+                <button onclick="App.openModule('duel')" class="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs transition active:scale-95">
+                    Düello Başlat
+                </button>
+            </div>
+        </section>
+
+        <!-- Kategori Sekmeleri -->
+        <div id="home-category-tabs" class="flex gap-1.5 overflow-x-auto pb-1"></div>
+
+        <!-- 2 Sütunlu Kompakt Modül Izgarası -->
+        <section id="home-module-grid" class="grid grid-cols-2 gap-2.5 pb-4"></section>
+
+        <!-- Telif Hakkı & Hızlı Bağış/Fikir Alt Bilgi -->
+        <footer class="mt-auto pt-3 pb-4 border-t border-slate-800/80 text-center space-y-2">
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+                <button onclick="App.openModule('settings')" class="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500/40 text-[11px] font-bold text-slate-300">
+                    💡 Fikir Bildir
+                </button>
+                <a href="https://wa.me/905309082276?text=Merhaba%2C%20Zihin%20At%C3%B6lyesi%20uygulamas%C4%B1n%C4%B1n%20geli%C5%9Fimi%20i%C3%A7in%20destek%20%2F%20ba%C4%9F%C4%B1%C5%9F%20yapmak%20istiyorum." target="_blank" rel="noopener"
+                   class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 hover:bg-emerald-500/25 text-[11px] font-extrabold text-emerald-300">
+                    💚 WhatsApp Destek & Bağış
+                </a>
+            </div>
+            <p class="text-[11px] text-slate-500 font-medium">© 2026 Zihin Atölyesi • Tüm Hakları Saklıdır.</p>
+        </footer>
+    </main>
+
+    <!-- ==================== 1. SCHULTE TABLOSU ==================== -->
+    <section id="screen-schulte" class="screen flex-col flex-1 gap-3.5">
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-1.5 flex gap-1.5">
+            <button data-size="3" onclick="SchulteGame.setSize(3)" class="schulte-diff-btn flex-1 py-2 rounded-xl text-xs font-bold">3x3</button>
+            <button data-size="4" onclick="SchulteGame.setSize(4)" class="schulte-diff-btn flex-1 py-2 rounded-xl text-xs font-bold">4x4</button>
+            <button data-size="5" onclick="SchulteGame.setSize(5)" class="schulte-diff-btn flex-1 py-2 rounded-xl text-xs font-bold">5x5</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">HEDEF</p><p id="schulte-target" class="text-2xl font-black text-indigo-400">1</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">SÜRE</p><p id="schulte-timer" class="text-2xl font-black text-white tabular-nums">0.00</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">HATA</p><p id="schulte-errors" class="text-2xl font-black text-rose-400">0</p></div>
+        </div>
+        <div class="flex-1 flex items-center justify-center">
+            <div id="schulte-grid" class="w-full max-w-md aspect-square grid gap-2 p-2.5 rounded-3xl bg-slate-900/80 border border-slate-800"></div>
+        </div>
+        <button onclick="SchulteGame.reset()" class="py-3 rounded-2xl bg-slate-800 text-xs font-bold text-slate-200">Karıştır & Yeniden Başlat</button>
+    </section>
+
+    <!-- ==================== 2. GÖRSEL MATRİS ==================== -->
+    <section id="screen-matrix" class="screen flex-col flex-1 gap-3.5">
+        <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">SEVİYE</p><p id="matrix-level" class="text-2xl font-black text-emerald-400">1</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">KALAN</p><p id="matrix-remaining" class="text-2xl font-black text-white">3</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">CAN</p><p id="matrix-lives" class="text-xl font-black">❤️❤️❤️</p></div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5 space-y-1.5">
+            <div class="flex justify-between text-xs font-bold"><span id="matrix-status" class="text-indigo-300">Hazır</span><span id="matrix-xp-earned" class="text-emerald-400">+0 XP</span></div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div id="matrix-progress-bar" class="h-full bg-emerald-400" style="width:100%"></div></div>
+        </div>
+        <div class="flex-1 flex items-center justify-center relative">
+            <div id="matrix-grid" class="w-full max-w-md aspect-square grid gap-2 p-3 rounded-3xl bg-slate-900/80 border border-slate-800"></div>
+            <div id="matrix-start-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">🧠</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Görsel Matris</h3>
+                    <p class="text-xs text-slate-300 mb-4">Yanan karelerin yerini aklında tut ve söndükten sonra işaretle.</p>
+                    <button onclick="MatrixGame.startNewGame()" class="w-full py-3 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-sm">Başla</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 3. STROOP TESTİ ==================== -->
+    <section id="screen-stroop" class="screen flex-col flex-1 gap-3.5">
+        <div class="grid grid-cols-4 gap-2">
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2 text-center"><p class="text-[10px] text-slate-400 font-bold">SÜRE</p><p id="stroop-timer" class="text-xl font-black text-amber-400">45s</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2 text-center"><p class="text-[10px] text-slate-400 font-bold">DOĞRU</p><p id="stroop-correct" class="text-xl font-black text-emerald-400">0</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2 text-center"><p class="text-[10px] text-slate-400 font-bold">SERİ</p><p id="stroop-combo" class="text-xl font-black text-indigo-400">0x</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2 text-center"><p class="text-[10px] text-slate-400 font-bold">ORAN</p><p id="stroop-accuracy" class="text-xl font-black text-white">100%</p></div>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"><div id="stroop-time-bar" class="h-full bg-amber-400" style="width:100%"></div></div>
+        <div class="flex-1 flex flex-col items-center justify-center relative rounded-3xl bg-slate-900/85 border border-slate-800 p-6 min-h-[200px]">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-3 bg-slate-800 px-3 py-1 rounded-full">YAZININ RENGİNİ SEÇ</span>
+            <div id="stroop-word" class="text-5xl font-black">MAVİ</div>
+            <p id="stroop-feedback" class="h-5 text-xs font-bold mt-3"></p>
+            <div id="stroop-start-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">⚡</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Stroop Testi</h3>
+                    <p class="text-xs text-slate-300 mb-4">Kelimenin anlamına değil, yazının rengine bas.</p>
+                    <button onclick="StroopGame.start()" class="w-full py-3 rounded-2xl bg-amber-500 text-slate-950 font-extrabold text-sm">45 Saniyeyi Başlat</button>
+                </div>
+            </div>
+        </div>
+        <div id="stroop-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-2 pb-2"></div>
+    </section>
+
+    <!-- ==================== 4. N-BACK ==================== -->
+    <section id="screen-nback" class="screen flex-col flex-1 gap-3">
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-1.5 flex gap-1.5">
+            <button data-n="1" onclick="NBackGame.setLevel(1)" class="nback-diff-btn flex-1 py-2 rounded-xl text-xs font-bold">1-Back</button>
+            <button data-n="2" onclick="NBackGame.setLevel(2)" class="nback-diff-btn flex-1 py-2 rounded-xl text-xs font-bold">2-Back</button>
+            <button data-n="3" onclick="NBackGame.setLevel(3)" class="nback-diff-btn flex-1 py-2 rounded-xl text-xs font-bold">3-Back</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">TUR</p><p id="nback-turn" class="text-xl font-black text-cyan-400">0/20</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">İSABET</p><p id="nback-hits" class="text-xl font-black text-emerald-400">0</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">HATA</p><p id="nback-mistakes" class="text-xl font-black text-rose-400">0</p></div>
+        </div>
+        <div class="rounded-2xl bg-cyan-500/10 border border-cyan-500/25 px-3 py-2 flex justify-between items-center text-xs">
+            <span id="nback-rule-text" class="text-cyan-200 font-semibold">2 adım önceki kareyle aynıysa EŞLEŞTİ'ye bas.</span>
+            <span id="nback-feedback" class="font-extrabold"></span>
+        </div>
+        <div class="flex-1 flex items-center justify-center relative">
+            <div id="nback-grid" class="w-full max-w-[310px] aspect-square grid grid-cols-3 gap-2.5 p-3 rounded-3xl bg-slate-900/80 border border-slate-800"></div>
+            <div id="nback-start-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">🔄</div>
+                    <h3 id="nback-overlay-title" class="text-lg font-extrabold text-white mb-1">2-Back Egzersizi</h3>
+                    <p id="nback-overlay-desc" class="text-xs text-slate-300 mb-4">Yanan kare N adım öncekiyle aynıysa Eşleşti butonuna bas.</p>
+                    <button onclick="NBackGame.start()" class="w-full py-3 rounded-2xl bg-cyan-500 text-slate-950 font-extrabold text-sm">Başlat</button>
+                </div>
+            </div>
+        </div>
+        <button id="btn-nback-match" onclick="NBackGame.handleMatch()" disabled class="py-4 rounded-2xl bg-gradient-to-r from-cyan-600 to-indigo-600 disabled:opacity-40 text-white font-black text-base">EŞLEŞTİ!</button>
+    </section>
+
+    <!-- ==================== 5. TERSİNE HATIRLAMA ==================== -->
+    <section id="screen-reverse" class="screen flex-col flex-1 gap-3">
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-1.5 flex gap-1.5">
+            <button data-mode="number" onclick="ReverseGame.setMode('number')" class="reverse-mode-btn flex-1 py-2 rounded-xl text-xs font-bold">🔢 Sayı</button>
+            <button data-mode="word" onclick="ReverseGame.setMode('word')" class="reverse-mode-btn flex-1 py-2 rounded-xl text-xs font-bold">📝 Kelime</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">SEVİYE</p><p id="reverse-level" class="text-xl font-black text-fuchsia-400">1</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">UZUNLUK</p><p id="reverse-length" class="text-xl font-black text-white">3</p></div>
+            <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">CAN</p><p id="reverse-lives" class="text-lg font-black">❤️❤️❤️</p></div>
+        </div>
+        <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 flex flex-col items-center justify-center relative min-h-[175px]">
+            <p id="reverse-status" class="text-xs font-bold text-fuchsia-300 mb-2">Hazır</p>
+            <div id="reverse-display" class="text-4xl font-black text-white min-h-[48px] flex items-center">--</div>
+            <div id="reverse-dots" class="flex gap-1.5 mt-3"></div>
+            <div id="reverse-start-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-3xl mb-2">⏪</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Tersine Hatırlama</h3>
+                    <p class="text-xs text-slate-300 mb-4">Gösterilen diziyi aklında tut ve sondan başa tersten gir.</p>
+                    <button onclick="ReverseGame.startNewGame()" class="w-full py-3 rounded-2xl bg-fuchsia-500 text-white font-extrabold text-sm">Başla</button>
+                </div>
+            </div>
+        </div>
+        <div id="reverse-input-area" class="hidden flex-col gap-2.5 flex-1">
+            <div id="reverse-user-tokens" class="rounded-2xl bg-slate-900 border border-slate-700 p-3 min-h-[50px] flex flex-wrap items-center justify-center gap-1.5"></div>
+            <div id="reverse-numpad" class="hidden grid-cols-3 gap-2">
+                <button onclick="ReverseGame.inputNumber('1')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">1</button>
+                <button onclick="ReverseGame.inputNumber('2')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">2</button>
+                <button onclick="ReverseGame.inputNumber('3')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">3</button>
+                <button onclick="ReverseGame.inputNumber('4')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">4</button>
+                <button onclick="ReverseGame.inputNumber('5')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">5</button>
+                <button onclick="ReverseGame.inputNumber('6')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">6</button>
+                <button onclick="ReverseGame.inputNumber('7')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">7</button>
+                <button onclick="ReverseGame.inputNumber('8')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">8</button>
+                <button onclick="ReverseGame.inputNumber('9')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">9</button>
+                <button onclick="ReverseGame.clearInput()" class="py-3 rounded-xl bg-slate-800/60 text-xs font-bold text-rose-300">Sil</button>
+                <button onclick="ReverseGame.inputNumber('0')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-lg">0</button>
+                <button onclick="ReverseGame.backspace()" class="py-3 rounded-xl bg-slate-800/60 text-xs font-bold text-amber-300">⌫</button>
+            </div>
+            <div id="reverse-wordpad" class="hidden flex-col gap-2">
+                <div id="reverse-word-choices" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                <button onclick="ReverseGame.backspace()" class="py-2 rounded-xl bg-slate-800 text-xs font-bold text-amber-300">⌫ Son Seçimi Geri Al</button>
+            </div>
+            <button id="btn-reverse-submit" onclick="ReverseGame.submitAnswer()" disabled class="py-3.5 rounded-2xl bg-fuchsia-600 disabled:opacity-40 text-white font-extrabold text-sm">Kontrol Et</button>
+        </div>
+    </section>
+
+    <!-- ==================== 6. İNGİLİZCE KELİME HAFIZASI (40 KELİME) ==================== -->
+    <section id="screen-vocab" class="screen flex-col flex-1 gap-3">
+        <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-1.5 flex gap-1.5">
+            <button data-vtab="cards" onclick="VocabGame.setSubMode('cards')" class="vocab-tab-btn flex-1 py-2 rounded-xl text-xs font-bold">🃏 Hafıza Kartları</button>
+            <button data-vtab="quiz" onclick="VocabGame.setSubMode('quiz')" class="vocab-tab-btn flex-1 py-2 rounded-xl text-xs font-bold">📝 40 Soruluk Test</button>
+        </div>
+        <div id="vocab-cards-view" class="flex flex-col gap-2.5 flex-1">
+            <div id="vocab-level-buttons" class="grid grid-cols-3 sm:grid-cols-6 gap-1.5"></div>
+            <div class="grid grid-cols-3 gap-2">
+                <div class="rounded-xl bg-slate-900 border border-slate-800 p-2 text-center"><p class="text-[10px] text-slate-400">EŞLEŞEN</p><p id="vocab-matches" class="text-lg font-black text-emerald-400">0/8</p></div>
+                <div class="rounded-xl bg-slate-900 border border-slate-800 p-2 text-center"><p class="text-[10px] text-slate-400">HAMLE</p><p id="vocab-moves" class="text-lg font-black text-white">0</p></div>
+                <div class="rounded-xl bg-slate-900 border border-slate-800 p-2 text-center"><p class="text-[10px] text-slate-400">SÜRE</p><p id="vocab-timer" class="text-lg font-black text-sky-400">00:00</p></div>
+            </div>
+            <div id="vocab-grid" class="grid grid-cols-4 gap-2 my-auto"></div>
+            <button onclick="VocabGame.restartCards()" class="py-2.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-200">🔄 Kartları Karıştır</button>
+        </div>
+        <div id="vocab-quiz-view" class="hidden flex-col gap-3 flex-1">
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-3 flex items-center justify-between text-xs font-bold">
+                <span id="vquiz-progress-text" class="text-sky-300">Soru 1 / 40</span>
+                <div class="flex gap-2">
+                    <button onclick="VocabGame.startQuiz(false)" class="px-2 py-1 rounded bg-slate-800 text-[11px]">Sıralı</button>
+                    <button onclick="VocabGame.startQuiz(true)" class="px-2 py-1 rounded bg-slate-800 text-[11px]">Karışık</button>
+                </div>
+                <span>✓ <span id="vquiz-correct" class="text-emerald-400">0</span></span>
+            </div>
+            <div class="rounded-3xl bg-slate-900/85 border border-slate-800 p-5 text-center">
+                <div class="flex items-center justify-center gap-2">
+                    <h3 id="vquiz-word" class="text-2xl sm:text-3xl font-black text-white">1. Slim</h3>
+                    <button onclick="VocabGame.speakQuizWord()" class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-300">🔊</button>
+                </div>
+                <p id="vquiz-feedback" class="h-5 text-xs font-bold mt-2"></p>
+            </div>
+            <div id="vquiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+            <button id="btn-vquiz-next" onclick="VocabGame.nextQuizQuestion()" disabled class="py-3.5 rounded-2xl bg-sky-600 disabled:opacity-40 text-white font-extrabold text-sm">Sonraki Soru →</button>
+        </div>
+    </section>
+
+    <!-- ==================== 7. CORSİ BLOKLARI ==================== -->
+    <section id="screen-corsi" class="screen flex-col flex-1 gap-3.5">
+        <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">SEVİYE</p><p id="corsi-level" class="text-2xl font-black text-violet-400">1</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">ADIM</p><p id="corsi-step" class="text-2xl font-black text-white">0/3</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">CAN</p><p id="corsi-lives" class="text-xl font-black">❤️❤️❤️</p></div>
+        </div>
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 px-3.5 py-2.5 text-xs font-bold text-center text-violet-300" id="corsi-status">Hazır olduğunda başla</div>
+        <div class="flex-1 flex items-center justify-center relative">
+            <div id="corsi-grid" class="w-full max-w-sm aspect-square grid grid-cols-4 gap-2 p-3 rounded-3xl bg-slate-900/80 border border-slate-800"></div>
+            <div id="corsi-start-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">👣</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Corsi Blokları</h3>
+                    <p class="text-xs text-slate-300 mb-4">Tek tek yanan karelerin sırasını izle ve aynı sırayla tekrar dokun.</p>
+                    <button onclick="CorsiGame.startNewGame()" class="w-full py-3 rounded-2xl bg-violet-500 text-white font-extrabold text-sm">Başla</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 8. YÖN ÇATIŞMASI (FLANKER) ==================== -->
+    <section id="screen-flanker" class="screen flex-col flex-1 gap-3.5">
+        <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">SÜRE</p><p id="flanker-timer" class="text-2xl font-black text-amber-400">40s</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">DOĞRU</p><p id="flanker-correct" class="text-2xl font-black text-emerald-400">0</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">SERİ</p><p id="flanker-combo" class="text-2xl font-black text-indigo-400">0x</p></div>
+        </div>
+        <div class="flex-1 flex flex-col items-center justify-center relative rounded-3xl bg-slate-900/85 border border-slate-800 p-6 min-h-[210px]">
+            <span class="text-[11px] font-bold text-slate-400 mb-4 bg-slate-800 px-3 py-1 rounded-full">SADECE ORTADAKİ OKUN YÖNÜNÜ SEÇ!</span>
+            <div id="flanker-arrows" class="text-4xl sm:text-5xl font-black tracking-widest text-white font-mono">◀ ◀ ▶ ◀ ◀</div>
+            <p id="flanker-feedback" class="h-5 text-xs font-bold mt-4"></p>
+            <div id="flanker-start-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">🎯</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Yön Çatışması</h3>
+                    <p class="text-xs text-slate-300 mb-4">Kenardaki okları yok say, yalnızca ortadaki okun gösterdiği yönü seç.</p>
+                    <button onclick="FlankerGame.start()" class="w-full py-3 rounded-2xl bg-indigo-500 text-white font-extrabold text-sm">40 Saniyeyi Başlat</button>
+                </div>
+            </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 pb-2">
+            <button onclick="FlankerGame.answer('L')" class="py-5 rounded-2xl bg-slate-800 hover:bg-indigo-600/30 border-2 border-slate-700 text-2xl font-black text-white active:scale-95">◀ SOL</button>
+            <button onclick="FlankerGame.answer('R')" class="py-5 rounded-2xl bg-slate-800 hover:bg-indigo-600/30 border-2 border-slate-700 text-2xl font-black text-white active:scale-95">SAĞ ▶</button>
+        </div>
+    </section>
+
+    <!-- ==================== 9. HIZLI ARİTMETİK ==================== -->
+    <section id="screen-math" class="screen flex-col flex-1 gap-3.5">
+        <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">SÜRE</p><p id="math-timer" class="text-2xl font-black text-amber-400">60s</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">DOĞRU</p><p id="math-correct" class="text-2xl font-black text-emerald-400">0</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">SEVİYE</p><p id="math-level" class="text-2xl font-black text-sky-400">1</p></div>
+        </div>
+        <div class="flex-1 flex flex-col items-center justify-center relative rounded-3xl bg-slate-900/85 border border-slate-800 p-6 min-h-[190px]">
+            <div id="math-expr" class="text-4xl sm:text-5xl font-black text-white">14 + 9 = ?</div>
+            <p id="math-feedback" class="h-5 text-xs font-bold mt-3"></p>
+            <div id="math-start-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">🧮</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Hızlı Aritmetik</h3>
+                    <p class="text-xs text-slate-300 mb-4">60 saniye içinde zihinden işlemleri en hızlı şekilde çöz.</p>
+                    <button onclick="MathGame.start()" class="w-full py-3 rounded-2xl bg-sky-500 text-slate-950 font-extrabold text-sm">60 Saniyeyi Başlat</button>
+                </div>
+            </div>
+        </div>
+        <div id="math-options" class="grid grid-cols-2 gap-2.5 pb-2"></div>
+    </section>
+
+    <!-- ==================== 10. HEDEFİ YAKALA ==================== -->
+    <section id="screen-search" class="screen flex-col flex-1 gap-3.5">
+        <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">SÜRE</p><p id="search-timer" class="text-2xl font-black text-amber-400">45s</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">BULUNAN</p><p id="search-score" class="text-2xl font-black text-emerald-400">0</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">HEDEF</p><p id="search-target-char" class="text-2xl font-black text-rose-400">Q</p></div>
+        </div>
+        <div class="flex-1 flex items-center justify-center relative">
+            <div id="search-grid" class="w-full max-w-md aspect-square grid grid-cols-6 gap-1.5 p-2.5 rounded-3xl bg-slate-900/80 border border-slate-800"></div>
+            <div id="search-start-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">🔍</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Hedefi Yakala</h3>
+                    <p class="text-xs text-slate-300 mb-4">Birbirine çok benzeyen karakterler arasından farklı olanı bul.</p>
+                    <button onclick="SearchGame.start()" class="w-full py-3 rounded-2xl bg-rose-500 text-white font-extrabold text-sm">Başla</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 11. ÇAĞRIŞIM BELLEĞİ ==================== -->
+    <section id="screen-assoc" class="screen flex-col flex-1 gap-3.5">
+        <div class="grid grid-cols-3 gap-2">
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">TUR</p><p id="assoc-round" class="text-xl font-black text-teal-400">1/3</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">DOĞRU</p><p id="assoc-score" class="text-xl font-black text-emerald-400">0</p></div>
+            <div class="rounded-2xl bg-slate-900 border border-slate-800 p-2.5 text-center"><p class="text-[10px] text-slate-400 font-bold">DURUM</p><p id="assoc-phase" class="text-sm font-black text-amber-300 mt-1">Ezberle</p></div>
+        </div>
+        <div id="assoc-board" class="flex-1 flex flex-col justify-center gap-2.5 rounded-3xl bg-slate-900/85 border border-slate-800 p-4 min-h-[240px]"></div>
+        <button id="btn-assoc-ready" onclick="AssocGame.startQuestions()" class="hidden py-3.5 rounded-2xl bg-teal-500 text-slate-950 font-extrabold text-sm">Hazırım, Soruları Sor →</button>
+    </section>
+
+    <!-- ==================== 12. NEON YILAN ==================== -->
+    <section id="screen-snake" class="screen flex-col flex-1 gap-3">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex gap-1.5 bg-slate-900 border border-slate-800 p-1 rounded-xl">
+                <button id="snake-mode-classic" onclick="SnakeGame.setMode('classic')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold">Klasik</button>
+                <button id="snake-mode-portal" onclick="SnakeGame.setMode('portal')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold">🌀 Portal</button>
+            </div>
+            <div class="flex gap-3 text-xs font-extrabold">
+                <span class="text-emerald-400">Skor: <span id="snake-score">0</span></span>
+                <span class="text-amber-400">Kombo: <span id="snake-combo">1x</span></span>
+                <span id="snake-shield-badge" class="hidden text-cyan-300">🛡️</span>
+            </div>
+        </div>
+        <div class="flex-1 flex items-center justify-center relative">
+            <canvas id="snake-canvas" width="360" height="360" class="w-full max-w-[360px] aspect-square rounded-3xl bg-slate-950 border-2 border-slate-800 shadow-2xl"></canvas>
+            <div id="snake-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">🐍</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Neon Yılan</h3>
+                    <p class="text-xs text-slate-300 mb-4">Altın elma, yavaşlatıcı ve kalkan güçlendiricileriyle kombo yap!</p>
+                    <button onclick="SnakeGame.start()" class="w-full py-3 rounded-2xl bg-emerald-500 text-slate-950 font-extrabold text-sm">Oyuna Başla</button>
+                </div>
+            </div>
+        </div>
+        <!-- Mobil Yön Tuşları -->
+        <div class="grid grid-cols-3 gap-1.5 max-w-[220px] mx-auto w-full pb-1">
+            <div></div>
+            <button onclick="SnakeGame.setDir(0,-1)" class="py-3 rounded-xl bg-slate-800 active:bg-emerald-600 font-black">▲</button>
+            <div></div>
+            <button onclick="SnakeGame.setDir(-1,0)" class="py-3 rounded-xl bg-slate-800 active:bg-emerald-600 font-black">◀</button>
+            <button onclick="SnakeGame.setDir(0,1)" class="py-3 rounded-xl bg-slate-800 active:bg-emerald-600 font-black">▼</button>
+            <button onclick="SnakeGame.setDir(1,0)" class="py-3 rounded-xl bg-slate-800 active:bg-emerald-600 font-black">▶</button>
+        </div>
+    </section>
+
+    <!-- ==================== 13. SİBER TETRİS ==================== -->
+    <section id="screen-tetris" class="screen flex-col flex-1 gap-2.5">
+        <div class="grid grid-cols-4 gap-1.5 text-center">
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[9px] text-slate-400">SKOR</p><p id="tetris-score" class="text-base font-black text-cyan-400">0</p></div>
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[9px] text-slate-400">SATIR</p><p id="tetris-lines" class="text-base font-black text-white">0</p></div>
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[9px] text-slate-400">SAKLA</p><p id="tetris-hold" class="text-base font-black text-amber-300">-</p></div>
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[9px] text-slate-400">SONRAKİ</p><p id="tetris-next" class="text-base font-black text-fuchsia-300">-</p></div>
+        </div>
+        <div class="flex-1 flex items-center justify-center relative">
+            <canvas id="tetris-canvas" width="240" height="420" class="h-[360px] sm:h-[400px] aspect-[4/7] rounded-2xl bg-slate-950 border-2 border-slate-800 shadow-2xl"></canvas>
+            <div id="tetris-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">🧱</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Siber Tetris</h3>
+                    <p class="text-xs text-slate-300 mb-4">Hayalet parça önizlemesi, parça saklama ve lazer patlatıcı ile oyna.</p>
+                    <button onclick="TetrisGame.start()" class="w-full py-3 rounded-2xl bg-cyan-500 text-slate-950 font-extrabold text-sm">Oyuna Başla</button>
+                </div>
+            </div>
+        </div>
+        <div class="grid grid-cols-5 gap-1.5 pb-1">
+            <button onclick="TetrisGame.move(-1)" class="py-3 rounded-xl bg-slate-800 font-black">◀</button>
+            <button onclick="TetrisGame.rotate()" class="py-3 rounded-xl bg-slate-800 font-black">↻</button>
+            <button onclick="TetrisGame.softDrop()" class="py-3 rounded-xl bg-slate-800 font-black">▼</button>
+            <button onclick="TetrisGame.hardDrop()" class="py-3 rounded-xl bg-indigo-600 font-black text-xs">DÜŞ</button>
+            <button onclick="TetrisGame.hold()" class="py-3 rounded-xl bg-amber-600/80 font-black text-xs">SAKLA</button>
+        </div>
+    </section>
+
+    <!-- ==================== 14. NEON BREAKOUT ==================== -->
+    <section id="screen-breakout" class="screen flex-col flex-1 gap-3">
+        <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[10px] text-slate-400">SKOR</p><p id="breakout-score" class="text-lg font-black text-pink-400">0</p></div>
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[10px] text-slate-400">SEVİYE</p><p id="breakout-level" class="text-lg font-black text-white">1</p></div>
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[10px] text-slate-400">CAN</p><p id="breakout-lives" class="text-base font-black">❤️❤️❤️</p></div>
+        </div>
+        <div class="flex-1 flex items-center justify-center relative">
+            <canvas id="breakout-canvas" width="360" height="420" class="w-full max-w-[360px] aspect-[6/7] rounded-3xl bg-slate-950 border-2 border-slate-800"></canvas>
+            <div id="breakout-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">🏓</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Neon Breakout</h3>
+                    <p class="text-xs text-slate-300 mb-4">Parmağını kaydırarak veya tuşlarla raketi yönet, çoklu top kapsüllerini yakala.</p>
+                    <button onclick="BreakoutGame.start()" class="w-full py-3 rounded-2xl bg-pink-500 text-white font-extrabold text-sm">Başla</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== 15. 2048 STRATEJİ ==================== -->
+    <section id="screen-g2048" class="screen flex-col flex-1 gap-3">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex gap-2">
+                <div class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-1.5"><p class="text-[9px] text-slate-400">SKOR</p><p id="g2048-score" class="text-base font-black text-amber-400">0</p></div>
+                <div class="rounded-xl bg-slate-900 border border-slate-800 px-3 py-1.5"><p class="text-[9px] text-slate-400">EN İYİ</p><p id="g2048-best" class="text-base font-black text-emerald-400">0</p></div>
+            </div>
+            <div class="flex gap-1.5">
+                <button onclick="Game2048.undo()" class="px-3 py-2 rounded-xl bg-slate-800 text-xs font-bold text-amber-300">↩ Geri Al</button>
+                <button onclick="Game2048.finishManual()" class="px-3 py-2 rounded-xl bg-emerald-600 text-xs font-bold text-white">Bitir</button>
+            </div>
+        </div>
+        <div class="flex-1 flex items-center justify-center">
+            <div id="g2048-grid" class="w-full max-w-[350px] aspect-square grid grid-cols-4 gap-2 p-2.5 rounded-3xl bg-slate-900 border-2 border-slate-800"></div>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 max-w-[210px] mx-auto w-full pb-1">
+            <div></div><button onclick="Game2048.move('U')" class="py-2.5 rounded-xl bg-slate-800 font-black">▲</button><div></div>
+            <button onclick="Game2048.move('L')" class="py-2.5 rounded-xl bg-slate-800 font-black">◀</button>
+            <button onclick="Game2048.move('D')" class="py-2.5 rounded-xl bg-slate-800 font-black">▼</button>
+            <button onclick="Game2048.move('R')" class="py-2.5 rounded-xl bg-slate-800 font-black">▶</button>
+        </div>
+    </section>
+
+    <!-- ==================== 16. SİBER MAYIN TARLASI ==================== -->
+    <section id="screen-mines" class="screen flex-col flex-1 gap-3">
+        <div class="flex items-center justify-between gap-2">
+            <div class="flex gap-2 text-xs font-extrabold">
+                <span class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-rose-400">💣 <span id="mines-left">10</span></span>
+                <span class="px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-amber-400">⏱ <span id="mines-timer">0</span>s</span>
+            </div>
+            <button id="btn-mines-flag" onclick="MinesGame.toggleFlagMode()" class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-extrabold text-slate-200">
+                Mod: 🔍 Aç
+            </button>
+        </div>
+        <div class="flex-1 flex items-center justify-center">
+            <div id="mines-grid" class="w-full max-w-[360px] aspect-square grid grid-cols-8 gap-1 p-2 rounded-3xl bg-slate-900 border border-slate-800"></div>
+        </div>
+        <button onclick="MinesGame.init()" class="py-2.5 rounded-xl bg-slate-800 text-xs font-bold text-slate-200">Yeni Harita</button>
+    </section>
+
+    <!-- ==================== 17. LAZER YOLU ==================== -->
+    <section id="screen-laser" class="screen flex-col flex-1 gap-3">
+        <div class="flex items-center justify-between">
+            <span id="laser-level-text" class="text-sm font-extrabold text-cyan-300">Seviye 1 / 5</span>
+            <span id="laser-progress" class="text-xs font-bold text-emerald-400">Bağlantı: 0/4</span>
+        </div>
+        <div class="flex-1 flex items-center justify-center">
+            <div id="laser-grid" class="w-full max-w-[350px] aspect-square grid grid-cols-5 gap-1.5 p-2.5 rounded-3xl bg-slate-900 border border-slate-800"></div>
+        </div>
+        <p class="text-[11px] text-slate-400 text-center">Aynı renkteki noktaları yolları kesiştirmeden parmağını sürükleyerek birleştir.</p>
+    </section>
+
+    <!-- ==================== 18. SİBER PAC-MAZE ==================== -->
+    <section id="screen-pac" class="screen flex-col flex-1 gap-3">
+        <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[10px] text-slate-400">SKOR</p><p id="pac-score" class="text-lg font-black text-yellow-400">0</p></div>
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[10px] text-slate-400">KÜRE</p><p id="pac-dots" class="text-lg font-black text-cyan-400">0</p></div>
+            <div class="rounded-xl bg-slate-900 border border-slate-800 p-2"><p class="text-[10px] text-slate-400">GÜÇ</p><p id="pac-power" class="text-lg font-black text-fuchsia-400">Normal</p></div>
+        </div>
+        <div class="flex-1 flex items-center justify-center relative">
+            <canvas id="pac-canvas" width="330" height="330" class="w-full max-w-[330px] aspect-square rounded-3xl bg-slate-950 border-2 border-slate-800"></canvas>
+            <div id="pac-overlay" class="absolute inset-0 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm rounded-3xl p-5">
+                <div class="text-center max-w-xs">
+                    <div class="text-4xl mb-2">👾</div>
+                    <h3 class="text-lg font-extrabold text-white mb-1">Siber Pac-Maze</h3>
+                    <p class="text-xs text-slate-300 mb-4">Labirentteki tüm enerji kürelerini topla, devriye botlarından kaç!</p>
+                    <button onclick="PacGame.start()" class="w-full py-3 rounded-2xl bg-yellow-400 text-slate-950 font-extrabold text-sm">Başla</button>
+                </div>
+            </div>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 max-w-[210px] mx-auto w-full pb-1">
+            <div></div><button onclick="PacGame.setDir(0,-1)" class="py-2.5 rounded-xl bg-slate-800 font-black">▲</button><div></div>
+            <button onclick="PacGame.setDir(-1,0)" class="py-2.5 rounded-xl bg-slate-800 font-black">◀</button>
+            <button onclick="PacGame.setDir(0,1)" class="py-2.5 rounded-xl bg-slate-800 font-black">▼</button>
+            <button onclick="PacGame.setDir(1,0)" class="py-2.5 rounded-xl bg-slate-800 font-black">▶</button>
+        </div>
+    </section>
+
+    <!-- ==================== ÇOK OYUNCULU DÜELLO ARENASI ==================== -->
+    <section id="screen-duel" class="screen flex-col flex-1 gap-3.5">
+        <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-black text-white">⚔️ 2 Kişilik Düello Arenası</h2>
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300">Sıralı Yarış</span>
+            </div>
+            <p class="text-xs text-slate-400">Aynı cihazda iki oyuncu sırayla 25 saniyelik mini egzersizi oynar; yüksek puan alan kazanır!</p>
+
+            <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                    <label class="text-[11px] font-bold text-indigo-300">1. Oyuncu Adı</label>
+                    <input id="duel-p1-name" type="text" value="Oyuncu 1" class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white">
+                </div>
+                <div>
+                    <label class="text-[11px] font-bold text-rose-300">2. Oyuncu Adı</label>
+                    <input id="duel-p2-name" type="text" value="Oyuncu 2" class="mt-1 w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white">
+                </div>
+            </div>
+
+            <div>
+                <label class="text-[11px] font-bold text-slate-400">Düello Branşı</label>
+                <select id="duel-game-select" class="mt-1 w-full px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white">
+                    <option value="stroop">⚡ Stroop Renk Refleksi (25 sn)</option>
+                    <option value="math">🧮 Hızlı Aritmetik Yarışı (25 sn)</option>
+                    <option value="flanker">🎯 Yön Çatışması (25 sn)</option>
+                </select>
+            </div>
+
+            <button onclick="DuelArena.startMatch()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-600 to-indigo-600 text-white font-extrabold text-sm shadow-lg">
+                Düelloyu Başlat
+            </button>
+        </div>
+
+        <!-- Aktif Düello Sahnesi -->
+        <div id="duel-stage" class="hidden rounded-3xl bg-slate-900 border border-slate-800 p-5 text-center space-y-4">
+            <div class="flex justify-between items-center text-xs font-extrabold">
+                <span id="duel-turn-badge" class="px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300">Sıra: Oyuncu 1</span>
+                <span class="text-amber-400">⏱ <span id="duel-timer">25</span>s</span>
+                <span class="text-emerald-400">Skor: <span id="duel-live-score">0</span></span>
+            </div>
+            <div id="duel-prompt" class="text-4xl font-black text-white py-4">--</div>
+            <div id="duel-controls" class="grid grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- Oda Kodu / Çevrimiçi Paylaşım Kartı -->
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-800 p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-cyan-300">🌐 Oda Kodu & Meydan Okuma</span>
+                <span id="duel-room-code" class="px-2.5 py-1 rounded-lg bg-slate-800 font-mono text-xs font-black text-amber-300">ZA-4829</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Oda kodunu arkadaşına WhatsApp'tan göndererek aynı branşta skor meydan okuması başlatabilirsin.</p>
+            <div class="flex gap-2">
+                <button onclick="DuelArena.generateRoom()" class="flex-1 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-200">Yeni Oda Kodu</button>
+                <button onclick="DuelArena.shareRoomWhatsApp()" class="flex-1 py-2 rounded-xl bg-emerald-600/25 border border-emerald-500/40 text-xs font-bold text-emerald-300">WhatsApp'ta Paylaş</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== AYARLAR, FİKİR & BAĞIŞ MENÜSÜ ==================== -->
+    <section id="screen-settings" class="screen flex-col flex-1 gap-3.5 pb-6">
+        <!-- Profil & Tema -->
+        <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-4 space-y-3.5">
+            <h2 class="text-base font-black text-white">⚙️ Uygulama & Oyun Ayarları</h2>
+
+            <div>
+                <label class="text-[11px] font-bold text-slate-400">Oyuncu Adın</label>
+                <div class="flex gap-2 mt-1">
+                    <input id="set-player-name" type="text" maxlength="24" placeholder="Adını yaz..." class="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white">
+                    <button onclick="SettingsManager.saveName()" class="px-4 py-2 rounded-xl bg-indigo-600 text-xs font-extrabold text-white">Kaydet</button>
+                </div>
+            </div>
+
+            <div>
+                <label class="text-[11px] font-bold text-slate-400 block mb-1.5">Renk Teması</label>
+                <div id="set-theme-buttons" class="grid grid-cols-5 gap-1.5"></div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button id="set-btn-sound" onclick="App.toggleSound(); SettingsManager.render()" class="py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-left flex items-center justify-between">
+                    <span>🔊 Ses</span><span id="set-sound-val" class="text-emerald-400">Açık</span>
+                </button>
+                <button id="set-btn-haptic" onclick="SettingsManager.toggleHaptic()" class="py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-left flex items-center justify-between">
+                    <span>📳 Titreşim</span><span id="set-haptic-val" class="text-emerald-400">Açık</span>
+                </button>
+                <button id="set-btn-tts" onclick="SettingsManager.toggleTTS()" class="py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-left flex items-center justify-between">
+                    <span>🗣️ Telaffuz</span><span id="set-tts-val" class="text-emerald-400">Açık</span>
+                </button>
+                <button id="set-btn-font" onclick="SettingsManager.toggleLargeText()" class="py-2.5 px-3 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-left flex items-center justify-between">
+                    <span>🔠 Yazı</span><span id="set-font-val" class="text-indigo-300">Normal</span>
+                </button>
+            </div>
+
+            <button onclick="App.openResetModal()" class="w-full py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs font-bold text-rose-300">
+                🗑️ Tüm İlerleme ve Rekorları Sıfırla
+            </button>
+        </div>
+
+        <!-- Fikir Belirtme & WhatsApp Bağış -->
+        <div class="rounded-3xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
+            <h3 class="text-base font-black text-white">💡 Fikir Belirt & Gelişime Destek Ol</h3>
+            <p class="text-xs text-slate-400">Yeni egzersiz önerilerini, hata bildirimlerini veya uygulamanın gelişimine katkı sağlamak için destek/bağış mesajını doğrudan WhatsApp üzerinden iletebilirsin.</p>
+
+            <div>
+                <label class="text-[11px] font-bold text-slate-400">Fikrin veya Önerin</label>
+                <textarea id="feedback-idea-text" rows="3" placeholder="Örn: Şu egzersiz veya oyun da eklenebilir..." class="mt-1 w-full p-3 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button onclick="SettingsManager.sendIdeaWhatsApp()" class="py-3 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5">
+                    <span>💡</span> Fikrimi WhatsApp'tan Gönder
+                </button>
+                <a href="https://wa.me/905309082276?text=Merhaba%2C%20Zihin%20At%C3%B6lyesi%20uygulamas%C4%B1n%C4%B1n%20geli%C5%9Fimi%20i%C3%A7in%20ba%C4%9F%C4%B1%C5%9F%20%2F%20destek%20sa%C4%9Flamak%20istiyorum." target="_blank" rel="noopener"
+                   class="py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5">
+                    <span>💚</span> Bağış Yap (0530 908 22 76)
+                </a>
+            </div>
+        </div>
+
+        <!-- Telif Hakkı -->
+        <div class="rounded-2xl bg-slate-900/60 border border-slate-800/80 p-3.5 text-center space-y-1">
+            <p class="text-xs font-extrabold text-slate-300">Zihin Atölyesi v2.0</p>
+            <p class="text-[11px] text-slate-500">© 2026 Zihin Atölyesi. Tüm hakları saklıdır. İzinsiz kopyalanamaz veya ticari amaçla çoğaltılamaz.</p>
+        </div>
+    </section>
+
+    <!-- ==================== SONUÇ EKRANI ==================== -->
+    <section id="screen-result" class="screen flex-col flex-1 justify-center items-center py-4">
+        <div class="w-full rounded-3xl bg-slate-900/95 border border-slate-800 p-6 shadow-2xl text-center">
+            <div id="result-icon" class="w-14 h-14 mx-auto mb-2.5 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-3xl">🏆</div>
+            <div id="result-record-badge" class="hidden inline-flex px-3 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-xs font-extrabold mb-1.5">✨ YENİ REKOR!</div>
+            <h2 id="result-title" class="text-2xl font-black text-white">Tebrikler!</h2>
+            <p id="result-subtitle" class="text-xs text-slate-400 mt-1">Seans tamamlandı.</p>
+            <div class="my-4 py-2.5 px-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 inline-flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-300">Kazanılan:</span>
+                <span id="result-xp" class="text-xl font-black text-emerald-400">+50 XP</span>
+            </div>
+            <div id="result-stats" class="grid grid-cols-2 gap-2 text-left mb-5"></div>
+            <div class="flex flex-col sm:flex-row gap-2">
+                <button id="btn-result-primary" onclick="App.replayCurrent()" class="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">Tekrar Oyna</button>
+                <button onclick="App.goHome()" class="flex-1 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-sm">Ana Ekran</button>
+            </div>
+        </div>
+    </section>
+</div>
+
+<!-- Sıfırlama Onay Modalı -->
+<div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-800 p-5 text-center">
+        <h3 class="text-base font-extrabold text-white mb-1">İlerlemeyi Sıfırla</h3>
+        <p class="text-xs text-slate-400 mb-4">Tüm XP, seri ve rekorların silinecek.</p>
+        <div class="flex gap-2">
+            <button onclick="App.closeResetModal()" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-xs font-bold">Vazgeç</button>
+            <button onclick="App.confirmReset()" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-xs font-bold text-white">Sıfırla</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 translate-y-2">
+    <div id="toast-text" class="px-4 py-2 rounded-2xl bg-slate-800 border border-slate-700 text-white text-xs font-bold shadow-xl">Bilgi</div>
+</div>
+
+<script>
+const SoundFX = {
+    ctx: null, enabled: true,
+    init() {
+        if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    },
+    play(freq, dur = 0.09, type = 'sine', vol = 0.1, delay = 0) {
+        if (!this.enabled) return;
+        try {
+            this.init(); if (!this.ctx) return;
+            const now = this.ctx.currentTime + delay;
+            const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = type; o.frequency.setValueAtTime(freq, now);
+            g.gain.setValueAtTime(0.001, now);
+            g.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            o.connect(g); g.connect(this.ctx.destination);
+            o.start(now); o.stop(now + dur + 0.02);
+        } catch (e) {}
+    },
+    correct() { this.play(587, 0.08); this.play(880, 0.12, 'sine', 0.1, 0.05); SettingsManager.vibrate(18); },
+    wrong() { this.play(180, 0.16, 'triangle', 0.12); SettingsManager.vibrate([35, 30, 35]); },
+    click() { this.play(450, 0.04, 'sine', 0.06); },
+    levelUp() { this.play(523, 0.1, 'sine', 0.11, 0); this.play(659, 0.1, 'sine', 0.11, 0.08); this.play(784, 0.13, 'sine', 0.11, 0.16); this.play(1046, 0.22, 'sine', 0.12, 0.24); SettingsManager.vibrate(40); }
+};
+
+const THEMES = [
+    { id: 'indigo', name: 'İndigo', a1: '#6366f1', a2: '#8b5cf6', g1: 'rgba(79,70,229,0.16)', g2: 'rgba(16,185,129,0.11)' },
+    { id: 'emerald', name: 'Zümrüt', a1: '#10b981', a2: '#059669', g1: 'rgba(16,185,129,0.18)', g2: 'rgba(6,182,212,0.12)' },
+    { id: 'cyan', name: 'Siber', a1: '#06b6d4', a2: '#3b82f6', g1: 'rgba(6,182,212,0.18)', g2: 'rgba(99,102,241,0.12)' },
+    { id: 'rose', name: 'Yakut', a1: '#f43f5e', a2: '#e11d48', g1: 'rgba(244,63,94,0.17)', g2: 'rgba(245,158,11,0.10)' },
+    { id: 'amber', name: 'Altın', a1: '#f59e0b', a2: '#d97706', g1: 'rgba(245,158,11,0.17)', g2: 'rgba(139,92,246,0.10)' }
+];
+
+const RANKS = [
+    { level: 1, title: 'Çırak', minXP: 0 }, { level: 2, title: 'Gözlemci', minXP: 150 },
+    { level: 3, title: 'Odakçı', minXP: 400 }, { level: 4, title: 'Stratejist', minXP: 800 },
+    { level: 5, title: 'Hafız', minXP: 1400 }, { level: 6, title: 'Analist', minXP: 2200 },
+    { level: 7, title: 'Üstat', minXP: 3300 }, { level: 8, title: 'Bilge', minXP: 4800 }
+];
+
+const MODULES = [
+    { id: 'schulte', cat: 'attention', icon: '🔢', title: 'Schulte Tablosu', tag: 'Odak', desc: '1\'den sona en hızlı sırayla bul.', best: r => r.schulte4 ? `${r.schulte4}s` : '--' },
+    { id: 'matrix', cat: 'memory', icon: '🧠', title: 'Görsel Matris', tag: 'Hafıza', desc: 'Parlayan kareleri aklında tut.', best: r => r.matrixMaxLevel ? `Svy ${r.matrixMaxLevel}` : '--' },
+    { id: 'stroop', cat: 'attention', icon: '⚡', title: 'Stroop Testi', tag: 'Refleks', desc: 'Kelimeye değil yazı rengine bas.', best: r => r.stroopHighScore ? `${r.stroopHighScore} doğru` : '--' },
+    { id: 'nback', cat: 'memory', icon: '🔄', title: 'N-Back Bellek', tag: 'Çalışma Belleği', desc: 'N adım önceki konumu yakala.', best: r => r.nback2 !== null ? `%${r.nback2}` : '--' },
+    { id: 'reverse', cat: 'memory', icon: '⏪', title: 'Tersine Hatırlama', tag: 'Dizi', desc: 'Sayı ve kelimeleri tersten yaz.', best: r => r.reverseNumMax ? `Svy ${r.reverseNumMax}` : '--' },
+    { id: 'vocab', cat: 'lang', icon: '📘', title: 'Kelime Hafızası', tag: '7. Sınıf (40)', desc: '40 İngilizce kelime kartı & testi.', best: r => r.vocabQuizBest ? `${r.vocabQuizBest}/40` : '--' },
+    { id: 'corsi', cat: 'memory', icon: '👣', title: 'Corsi Blokları', tag: 'Sıralı İz', desc: 'Yanan kareleri aynı sırayla tekrarla.', best: r => r.corsiMax ? `Svy ${r.corsiMax}` : '--' },
+    { id: 'flanker', cat: 'attention', icon: '🎯', title: 'Yön Çatışması', tag: 'Dikkat', desc: 'Ortadaki okun yönünü hızla seç.', best: r => r.flankerBest ? `${r.flankerBest} doğru` : '--' },
+    { id: 'math', cat: 'lang', icon: '🧮', title: 'Hızlı Aritmetik', tag: 'İşlem Hızı', desc: '60 saniyede zihinden işlem çöz.', best: r => r.mathBest ? `${r.mathBest} doğru` : '--' },
+    { id: 'search', cat: 'attention', icon: '🔍', title: 'Hedefi Yakala', tag: 'Tarama', desc: 'Benzer karakterler içinden farklıyı bul.', best: r => r.searchBest ? `${r.searchBest} puan` : '--' },
+    { id: 'assoc', cat: 'memory', icon: '🔗', title: 'Çağrışım Belleği', tag: 'İlişki', desc: 'Kavram çiftlerini aklında tut.', best: r => r.assocBest ? `${r.assocBest}/9` : '--' },
+    { id: 'snake', cat: 'games', icon: '🐍', title: 'Neon Yılan', tag: 'Oyun', desc: 'Portal modu, kalkan ve kombo yemler.', best: r => r.snakeBest ? `${r.snakeBest} puan` : '--' },
+    { id: 'tetris', cat: 'games', icon: '🧱', title: 'Siber Tetris', tag: 'Oyun', desc: 'Hayalet parça ve parça saklama.', best: r => r.tetrisBest ? `${r.tetrisBest} puan` : '--' },
+    { id: 'breakout', cat: 'games', icon: '🏓', title: 'Neon Breakout', tag: 'Oyun', desc: 'Çoklu top kapsülleriyle tuğla kır.', best: r => r.breakoutBest ? `${r.breakoutBest} puan` : '--' },
+    { id: 'g2048', cat: 'games', icon: '🔢', title: '2048 Strateji', tag: 'Bulmaca', desc: 'Sayıları birleştir, geri al hakkı kullan.', best: r => r.g2048Best ? `${r.g2048Best} puan` : '--' },
+    { id: 'mines', cat: 'games', icon: '💣', title: 'Mayın Tarlası', tag: 'Mantık', desc: '8x8 siber alanda mayınları işaretle.', best: r => r.minesWins ? `${r.minesWins} galibiyet` : '--' },
+    { id: 'laser', cat: 'games', icon: '🔌', title: 'Lazer Yolu', tag: 'Uzamsal', desc: 'Renkli düğümleri kesiştirmeden bağla.', best: r => r.laserMax ? `Svy ${r.laserMax}` : '--' },
+    { id: 'pac', cat: 'games', icon: '👾', title: 'Siber Pac-Maze', tag: 'Arcade', desc: 'Enerji kürelerini topla, botlardan kaç.', best: r => r.pacBest ? `${r.pacBest} puan` : '--' }
+];
+
+const StorageManager = {
+    key: 'zihin_atolyesi_v2',
+    data: null,
+    defaults() {
+        return {
+            xp: 0, streak: 0, lastPlayedDate: null,
+            settings: { playerName: 'Oyuncu', theme: 'indigo', sound: true, haptic: true, tts: true, largeText: false },
+            daily: { date: null, tasks: [], completed: [], bonusClaimed: false },
+            records: {
+                schulte3: null, schulte4: null, schulte5: null, matrixMaxLevel: 0, stroopHighScore: 0,
+                nback1: null, nback2: null, nback3: null, reverseNumMax: 0, reverseWordMax: 0,
+                vocabClearedLevels: [], vocabQuizBest: 0, corsiMax: 0, flankerBest: 0, mathBest: 0,
+                searchBest: 0, assocBest: 0, snakeBest: 0, tetrisBest: 0, breakoutBest: 0,
+                g2048Best: 0, minesWins: 0, laserMax: 0, pacBest: 0
+            }
+        };
+    },
+    load() {
+        try {
+            const raw = localStorage.getItem(this.key);
+            const d = this.defaults();
+            if (raw) {
+                const p = JSON.parse(raw);
+                this.data = { ...d, ...p, settings: { ...d.settings, ...(p.settings || {}) }, daily: { ...d.daily, ...(p.daily || {}) }, records: { ...d.records, ...(p.records || {}) } };
+            } else { this.data = d; }
+        } catch (e) { this.data = this.defaults(); }
+        this.validateStreak();
+        DailyWorkout.ensureToday();
+        SoundFX.enabled = this.data.settings.sound;
+        SettingsManager.applyTheme(this.data.settings.theme, false);
+        document.body.classList.toggle('large-text', !!this.data.settings.largeText);
+        return this.data;
+    },
+    save() { try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) {} },
+    reset() { this.data = this.defaults(); DailyWorkout.ensureToday(); SoundFX.enabled = true; SettingsManager.applyTheme('indigo', false); this.save(); },
+    todayStr(offset = 0) {
+        const d = new Date(); d.setDate(d.getDate() + offset);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
+    validateStreak() {
+        const lp = this.data.lastPlayedDate;
+        if (lp && lp !== this.todayStr(0) && lp !== this.todayStr(-1)) { this.data.streak = 0; this.save(); }
+    },
+    addXP(amt) {
+        const add = Math.max(0, Math.round(amt));
+        this.data.xp += add;
+        const t = this.todayStr(0), y = this.todayStr(-1);
+        if (this.data.lastPlayedDate !== t) {
+            this.data.streak = this.data.lastPlayedDate === y ? this.data.streak + 1 : 1;
+            this.data.lastPlayedDate = t;
+        }
+        this.save();
+        return add;
+    },
+    rankInfo() {
+        const xp = this.data.xp;
+        let cur = RANKS[0], next = RANKS[1];
+        for (let i = 0; i < RANKS.length; i++) if (xp >= RANKS[i].minXP) { cur = RANKS[i]; next = RANKS[i + 1] || null; }
+        const pct = next ? Math.min(100, Math.round(((xp - cur.minXP) / (next.minXP - cur.minXP)) * 100)) : 100;
+        return { cur, next, pct };
+    }
+};
+
+const DailyWorkout = {
+    activeSession: false,
+    ensureToday() {
+        const today = StorageManager.todayStr(0);
+        if (StorageManager.data.daily.date !== today || StorageManager.data.daily.tasks.length !== 3) {
+            let seed = today.split('-').join('') * 1;
+            const pick = (arr) => { seed = (seed * 9301 + 49297) % 233280; return arr[Math.floor((seed / 233280) * arr.length)]; };
+            const mem = MODULES.filter(m => m.cat === 'memory').map(m => m.id);
+            const att = MODULES.filter(m => m.cat === 'attention' || m.cat === 'lang').map(m => m.id);
+            const gam = MODULES.filter(m => m.cat === 'games').map(m => m.id);
+            StorageManager.data.daily = { date: today, tasks: [pick(mem), pick(att), pick(gam)], completed: [], bonusClaimed: false };
+            StorageManager.save();
+        }
+    },
+    start() {
+        this.ensureToday();
+        const d = StorageManager.data.daily;
+        const nextId = d.tasks.find(id => !d.completed.includes(id));
+        if (!nextId) { App.showToast('Bugünün antrenmanı zaten tamamlandı! 🎉'); return; }
+        this.activeSession = true;
+        App.openModule(nextId);
+    },
+    cancel() { this.activeSession = false; App.goHome(); },
+    onModuleFinished(modId) {
+        if (!this.activeSession) return;
+        const d = StorageManager.data.daily;
+        if (d.tasks.includes(modId) && !d.completed.includes(modId)) {
+            d.completed.push(modId);
+            if (d.completed.length === 3 && !d.bonusClaimed) {
+                d.bonusClaimed = true;
+                StorageManager.addXP(100);
+                App.showToast('🔥 Günlük Antrenman Bitti! +100 Bonus XP!');
+            }
+            StorageManager.save();
+        }
+    },
+    updateBanner() {
+        const banner = document.getElementById('daily-banner');
+        if (!this.activeSession) { banner.classList.add('hidden'); banner.classList.remove('flex'); return; }
+        const d = StorageManager.data.daily;
+        const idx = Math.min(3, d.completed.length + 1);
+        const mod = MODULES.find(m => m.id === App.currentModule);
+        banner.classList.remove('hidden'); banner.classList.add('flex');
+        document.getElementById('daily-banner-text').textContent = `Adım ${idx}/3 • ${mod ? mod.title : ''}`;
+    }
+};
+
+const SettingsManager = {
+    render() {
+        const s = StorageManager.data.settings;
+        document.getElementById('set-player-name').value = s.playerName || 'Oyuncu';
+        document.getElementById('set-sound-val').textContent = s.sound ? 'Açık' : 'Kapalı';
+        document.getElementById('set-haptic-val').textContent = s.haptic ? 'Açık' : 'Kapalı';
+        document.getElementById('set-tts-val').textContent = s.tts ? 'Açık' : 'Kapalı';
+        document.getElementById('set-font-val').textContent = s.largeText ? 'Büyük' : 'Normal';
+
+        const box = document.getElementById('set-theme-buttons');
+        box.innerHTML = THEMES.map(t => `
+            <button onclick="SettingsManager.applyTheme('${t.id}', true)" class="py-2 px-1 rounded-xl border text-[11px] font-extrabold flex flex-col items-center gap-1 ${s.theme === t.id ? 'border-white bg-slate-800 text-white' : 'border-slate-800 bg-slate-900 text-slate-400'}">
+                <span class="w-4 h-4 rounded-full" style="background:${t.a1}"></span>
+                <span>${t.name}</span>
+            </button>
+        `).join('');
+    },
+    saveName() {
+        const val = document.getElementById('set-player-name').value.trim() || 'Oyuncu';
+        StorageManager.data.settings.playerName = val;
+        StorageManager.save();
+        App.showToast(`Hoş geldin, ${val}!`);
+    },
+    applyTheme(id, notify = true) {
+        const t = THEMES.find(x => x.id === id) || THEMES[0];
+        document.documentElement.style.setProperty('--accent-1', t.a1);
+        document.documentElement.style.setProperty('--accent-2', t.a2);
+        document.documentElement.style.setProperty('--bg-glow-1', t.g1);
+        document.documentElement.style.setProperty('--bg-glow-2', t.g2);
+        StorageManager.data.settings.theme = t.id;
+        StorageManager.save();
+        if (notify) { this.render(); App.showToast(`Tema: ${t.name}`); }
+    },
+    toggleHaptic() {
+        StorageManager.data.settings.haptic = !StorageManager.data.settings.haptic;
+        StorageManager.save(); this.render(); this.vibrate(25);
+    },
+    toggleTTS() {
+        StorageManager.data.settings.tts = !StorageManager.data.settings.tts;
+        StorageManager.save(); this.render();
+    },
+    toggleLargeText() {
+        StorageManager.data.settings.largeText = !StorageManager.data.settings.largeText;
+        document.body.classList.toggle('large-text', StorageManager.data.settings.largeText);
+        StorageManager.save(); this.render();
+    },
+    vibrate(pat) {
+        if (StorageManager.data?.settings?.haptic && navigator.vibrate) {
+            try { navigator.vibrate(pat); } catch (e) {}
+        }
+    },
+    sendIdeaWhatsApp() {
+        const txt = document.getElementById('feedback-idea-text').value.trim();
+        const name = StorageManager.data.settings.playerName || 'Oyuncu';
+        const msg = txt
+            ? `Merhaba, Zihin Atölyesi uygulaması için fikrim var (${name}): ${txt}`
+            : `Merhaba, Zihin Atölyesi uygulaması için bir önerim var (${name}).`;
+        window.open(`https://wa.me/905309082276?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    }
+};
+
+const App = {
+    currentModule: null, homeCat: 'all', toastTimer: null,
+    init() {
+        StorageManager.load();
+        this.updateSoundIcon();
+        this.buildDrawer();
+        this.renderHome();
+        StroopGame.buildButtons();
+        NBackGame.buildGrid();
+        window.addEventListener('keydown', e => {
+            if (e.key === 'Escape') this.closeDrawer();
+            if (this.currentModule === 'nback' && NBackGame.running && e.code === 'Space') { e.preventDefault(); NBackGame.handleMatch(); }
+            if (this.currentModule === 'snake' && SnakeGame.running) {
+                if (e.key === 'ArrowUp' || e.key === 'w') SnakeGame.setDir(0, -1);
+                if (e.key === 'ArrowDown' || e.key === 's') SnakeGame.setDir(0, 1);
+                if (e.key === 'ArrowLeft' || e.key === 'a') SnakeGame.setDir(-1, 0);
+                if (e.key === 'ArrowRight' || e.key === 'd') SnakeGame.setDir(1, 0);
+            }
+            if (this.currentModule === 'tetris' && TetrisGame.running) {
+                if (e.key === 'ArrowLeft') TetrisGame.move(-1);
+                if (e.key === 'ArrowRight') TetrisGame.move(1);
+                if (e.key === 'ArrowUp') TetrisGame.rotate();
+                if (e.key === 'ArrowDown') TetrisGame.softDrop();
+                if (e.code === 'Space') { e.preventDefault(); TetrisGame.hardDrop(); }
+                if (e.key === 'c' || e.key === 'C') TetrisGame.hold();
+            }
+            if (this.currentModule === 'g2048') {
+                if (e.key === 'ArrowUp') Game2048.move('U');
+                if (e.key === 'ArrowDown') Game2048.move('D');
+                if (e.key === 'ArrowLeft') Game2048.move('L');
+                if (e.key === 'ArrowRight') Game2048.move('R');
+            }
+        });
+    },
+    stopAll() {
+        SchulteGame.stopTimer(); MatrixGame.clearTimers(); StroopGame.stopTimer(); NBackGame.stop();
+        ReverseGame.clearTimers(); VocabGame.stopTimer(); CorsiGame.clearTimers(); FlankerGame.stop();
+        MathGame.stop(); SearchGame.stop(); SnakeGame.stop(); TetrisGame.stop(); BreakoutGame.stop();
+        MinesGame.stop(); PacGame.stop(); DuelArena.stop();
+    },
+    showScreen(id, sub = 'Hafıza, Dikkat & Oyun') {
+        this.stopAll();
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id)?.classList.add('active');
+        const back = document.getElementById('btn-back-home');
+        if (id === 'screen-home') { back.classList.add('hidden'); back.classList.remove('flex'); }
+        else { back.classList.remove('hidden'); back.classList.add('flex'); }
+        document.getElementById('header-subtitle').textContent = sub;
+        DailyWorkout.updateBanner();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    goHome() {
+        SoundFX.click(); this.currentModule = null; DailyWorkout.activeSession = false;
+        this.renderHome(); this.showScreen('screen-home', 'Hafıza, Dikkat & Oyun');
+    },
+    openModule(mod) {
+        SoundFX.click(); this.currentModule = mod;
+        const mObj = MODULES.find(m => m.id === mod);
+        const title = mObj ? mObj.title : (mod === 'settings' ? 'Ayarlar & Destek' : '2 Kişilik Düello');
+        this.showScreen(`screen-${mod}`, title);
+        if (mod === 'schulte') SchulteGame.setSize(SchulteGame.size || 4);
+        if (mod === 'matrix') MatrixGame.prepareIntro();
+        if (mod === 'stroop') StroopGame.prepareIntro();
+        if (mod === 'nback') NBackGame.setLevel(NBackGame.n || 2);
+        if (mod === 'reverse') ReverseGame.setMode(ReverseGame.mode || 'number');
+        if (mod === 'vocab') VocabGame.setSubMode(VocabGame.subMode || 'cards');
+        if (mod === 'corsi') CorsiGame.prepareIntro();
+        if (mod === 'flanker') FlankerGame.prepareIntro();
+        if (mod === 'math') MathGame.prepareIntro();
+        if (mod === 'search') SearchGame.prepareIntro();
+        if (mod === 'assoc') AssocGame.startGame();
+        if (mod === 'snake') SnakeGame.prepare();
+        if (mod === 'tetris') TetrisGame.prepare();
+        if (mod === 'breakout') BreakoutGame.prepare();
+        if (mod === 'g2048') Game2048.init();
+        if (mod === 'mines') MinesGame.init();
+        if (mod === 'laser') LaserGame.init();
+        if (mod === 'pac') PacGame.prepare();
+        if (mod === 'settings') SettingsManager.render();
+    },
+    replayCurrent() {
+        if (!this.currentModule) return this.goHome();
+        if (DailyWorkout.activeSession) {
+            const nextId = StorageManager.data.daily.tasks.find(id => !StorageManager.data.daily.completed.includes(id));
+            if (nextId) return this.openModule(nextId);
+            DailyWorkout.activeSession = false;
+            return this.goHome();
+        }
+        this.openModule(this.currentModule);
+    },
+    buildDrawer() {
+        const groups = [
+            { key: 'memory', label: '🧠 Hafıza Egzersizleri' },
+            { key: 'attention', label: '⚡ Dikkat & Refleks' },
+            { key: 'lang', label: '📘 Dil & Sayısal' },
+            { key: 'games', label: '🎮 Zeka & Refleks Oyunları' }
+        ];
+        document.getElementById('drawer-module-list').innerHTML = groups.map(g => `
+            <div>
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2 mb-1">${g.label}</p>
+                <div class="space-y-1">
+                    ${MODULES.filter(m => m.cat === g.key).map(m => `
+                        <button onclick="App.closeDrawer(); App.openModule('${m.id}')" class="w-full text-left px-2.5 py-2 rounded-xl hover:bg-slate-800 text-xs font-bold text-slate-200 flex items-center gap-2">
+                            <span>${m.icon}</span><span class="truncate">${m.title}</span>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        `).join('');
+    },
+    openDrawer() {
+        const w = document.getElementById('nav-drawer-wrap');
+        w.classList.remove('hidden');
+        requestAnimationFrame(() => {
+            document.getElementById('nav-drawer-backdrop').classList.remove('opacity-0');
+            document.getElementById('nav-drawer-panel').classList.remove('-translate-x-full');
+        });
+    },
+    closeDrawer() {
+        document.getElementById('nav-drawer-backdrop').classList.add('opacity-0');
+        document.getElementById('nav-drawer-panel').classList.add('-translate-x-full');
+        setTimeout(() => document.getElementById('nav-drawer-wrap').classList.add('hidden'), 240);
+    },
+    renderHome() {
+        const d = StorageManager.data;
+        const { cur, next, pct } = StorageManager.rankInfo();
+        document.getElementById('home-level').textContent = cur.level;
+        document.getElementById('home-player-name').textContent = d.settings.playerName || 'Oyuncu';
+        document.getElementById('home-rank-title').textContent = cur.title;
+        document.getElementById('home-next-rank').textContent = next ? `Sonraki: ${next.title}` : 'Zirve Ünvan!';
+        document.getElementById('home-xp').textContent = d.xp.toLocaleString('tr-TR');
+        document.getElementById('home-xp-target').textContent = next ? `${next.minXP} XP` : 'MAX';
+        document.getElementById('home-xp-bar').style.width = `${pct}%`;
+        document.getElementById('home-streak').textContent = d.streak;
+        document.getElementById('home-today-badge').textContent = d.lastPlayedDate === StorageManager.todayStr(0) ? 'Bugün tamam ✓' : 'Bugün 1 egzersiz yap';
+
+        const doneCount = d.daily.completed.length;
+        document.getElementById('daily-status-pill').textContent = doneCount === 3 ? 'Tamamlandı ✓' : `${doneCount}/3 Tamam`;
+        document.getElementById('btn-daily-start').textContent = doneCount === 3 ? 'Bugün Tamamlandı ✓' : (doneCount > 0 ? 'Devam Et →' : 'Antrenmana Başla');
+
+        const cats = [
+            { id: 'all', label: `Tümü (${MODULES.length})` },
+            { id: 'memory', label: 'Hafıza (5)' },
+            { id: 'attention', label: 'Dikkat (4)' },
+            { id: 'lang', label: 'Dil & Sayı (2)' },
+            { id: 'games', label: 'Oyunlar (7)' }
+        ];
+        document.getElementById('home-category-tabs').innerHTML = cats.map(c => `
+            <button onclick="App.homeCat='${c.id}'; App.renderHome()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition ${this.homeCat === c.id ? 'bg-indigo-600 text-white' : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'}">${c.label}</button>
+        `).join('');
+
+        const list = this.homeCat === 'all' ? MODULES : MODULES.filter(m => m.cat === this.homeCat);
+        document.getElementById('home-module-grid').innerHTML = list.map(m => `
+            <button onclick="App.openModule('${m.id}')" class="text-left rounded-2xl bg-slate-900/90 hover:bg-slate-800/95 border border-slate-800 hover:border-indigo-500/45 p-3.5 flex flex-col justify-between gap-2 transition active:scale-[0.98] shadow-md">
+                <div class="flex items-start justify-between gap-1">
+                    <span class="text-2xl">${m.icon}</span>
+                    <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${m.tag}</span>
+                </div>
+                <div>
+                    <h4 class="text-sm font-extrabold text-white leading-tight">${m.title}</h4>
+                    <p class="text-[11px] text-slate-400 mt-0.5 line-clamp-2 leading-snug">${m.desc}</p>
+                </div>
+                <div class="text-[10px] font-bold text-emerald-400 pt-1 border-t border-slate-800/80">
+                    🏆 ${m.best(d.records)}
+                </div>
+            </button>
+        `).join('');
+    },
+    showResult({ icon, title, subtitle, xpEarned, isNewRecord, stats }) {
+        if (this.currentModule) DailyWorkout.onModuleFinished(this.currentModule);
+        SoundFX.levelUp();
+        document.getElementById('result-icon').textContent = icon || '🏆';
+        document.getElementById('result-title').textContent = title;
+        document.getElementById('result-subtitle').textContent = subtitle;
+        document.getElementById('result-xp').textContent = `+${xpEarned} XP`;
+        const rb = document.getElementById('result-record-badge');
+        rb.classList.toggle('hidden', !isNewRecord);
+        document.getElementById('result-stats').innerHTML = stats.map(s => `
+            <div class="rounded-xl bg-slate-800/75 border border-slate-700/60 p-3">
+                <p class="text-[10px] font-bold uppercase text-slate-400">${s.label}</p>
+                <p class="text-base font-black ${s.color || 'text-white'} mt-0.5">${s.value}</p>
+            </div>
+        `).join('');
+        const pBtn = document.getElementById('btn-result-primary');
+        if (DailyWorkout.activeSession) {
+            const rem = StorageManager.data.daily.tasks.filter(id => !StorageManager.data.daily.completed.includes(id)).length;
+            pBtn.textContent = rem > 0 ? `Sonraki Antrenman (${3 - rem}/3) →` : 'Günlük Antrenmanı Tamamla ✓';
+        } else {
+            pBtn.textContent = 'Tekrar Oyna';
+        }
+        this.showScreen('screen-result', 'Seans Özeti');
+    },
+    toggleSound() {
+        SoundFX.enabled = !SoundFX.enabled;
+        StorageManager.data.settings.sound = SoundFX.enabled;
+        StorageManager.save();
+        this.updateSoundIcon();
+        this.showToast(SoundFX.enabled ? 'Ses açıldı 🔊' : 'Ses kapatıldı 🔇');
+    },
+    updateSoundIcon() {
+        document.getElementById('btn-sound-toggle').textContent = SoundFX.enabled ? '🔊' : '🔇';
+    },
+    openResetModal() { document.getElementById('reset-modal').classList.remove('hidden'); document.getElementById('reset-modal').classList.add('flex'); },
+    closeResetModal() { document.getElementById('reset-modal').classList.add('hidden'); document.getElementById('reset-modal').classList.remove('flex'); },
+    confirmReset() { StorageManager.reset(); this.closeResetModal(); this.updateSoundIcon(); this.goHome(); this.showToast('Sıfırlandı.'); },
+    showToast(msg) {
+        const t = document.getElementById('toast');
+        document.getElementById('toast-text').textContent = msg;
+        t.classList.remove('opacity-0', 'translate-y-2');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => t.classList.add('opacity-0', 'translate-y-2'), 2100);
+    }
+};
+
+/* --- 1. SCHULTE --- */
+const SchulteGame = {
+    size: 4, next: 1, err: 0, running: false, t0: 0, tid: null,
+    setSize(s) {
+        this.size = s;
+        document.querySelectorAll('.schulte-diff-btn').forEach(b => b.className = `schulte-diff-btn flex-1 py-2 rounded-xl text-xs font-bold ${Number(b.dataset.size) === s ? 'bg-indigo-600 text-white' : 'text-slate-400'}`);
+        this.reset();
+    },
+    stopTimer() { clearInterval(this.tid); this.tid = null; this.running = false; },
+    reset() {
+        this.stopTimer(); this.next = 1; this.err = 0;
+        document.getElementById('schulte-target').textContent = '1';
+        document.getElementById('schulte-timer').textContent = '0.00';
+        document.getElementById('schulte-errors').textContent = '0';
+        const nums = Array.from({ length: this.size * this.size }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
+        const g = document.getElementById('schulte-grid');
+        g.style.gridTemplateColumns = `repeat(${this.size}, minmax(0,1fr))`;
+        g.innerHTML = '';
+        nums.forEach(n => {
+            const b = document.createElement('button');
+            b.textContent = n;
+            b.className = 'schulte-cell text-2xl font-black rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white flex items-center justify-center';
+            b.onclick = () => this.tap(b, n);
+            g.appendChild(b);
+        });
+    },
+    tap(b, n) {
+        if (n === this.next) {
+            if (!this.running) { this.running = true; this.t0 = performance.now(); this.tid = setInterval(() => document.getElementById('schulte-timer').textContent = ((performance.now() - this.t0) / 1000).toFixed(2), 35); }
+            SoundFX.correct(); b.disabled = true; b.classList.add('bg-emerald-500/25', 'border-emerald-400', 'text-emerald-300', 'opacity-50');
+            this.next++;
+            if (this.next > this.size * this.size) {
+                this.stopTimer();
+                const sec = Number(((performance.now() - this.t0) / 1000).toFixed(2));
+                const k = `schulte${this.size}`, prev = StorageManager.data.records[k];
+                const rec = prev === null || sec < prev;
+                if (rec) StorageManager.data.records[k] = sec;
+                const xp = StorageManager.addXP(Math.max(15, this.size * 14 - this.err * 3));
+                App.showResult({ icon: '🔢', title: `${this.size}x${this.size} Bitti!`, subtitle: 'Görsel tarama hızın kaydedildi.', xpEarned: xp, isNewRecord: rec, stats: [{ label: 'Süre', value: `${sec}s` }, { label: 'Rekor', value: `${StorageManager.data.records[k]}s` }, { label: 'Hata', value: `${this.err}` }, { label: 'Boyut', value: `${this.size}x${this.size}` }] });
+            } else document.getElementById('schulte-target').textContent = this.next;
+        } else if (!b.disabled) {
+            SoundFX.wrong(); this.err++; document.getElementById('schulte-errors').textContent = this.err;
+            b.classList.add('animate-shake'); setTimeout(() => b.classList.remove('animate-shake'), 300);
+        }
+    }
+};
+
+/* --- 2. MATRIX --- */
+const MatrixGame = {
+    level: 1, lives: 3, xp: 0, targets: new Set(), found: new Set(), phase: 'idle', timers: [],
+    clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; },
+    prepareIntro() {
+        this.clearTimers(); this.level = 1; this.lives = 3; this.xp = 0;
+        document.getElementById('matrix-start-overlay').classList.remove('hidden');
+        const g = document.getElementById('matrix-grid'); g.style.gridTemplateColumns = 'repeat(3,1fr)';
+        g.innerHTML = Array(9).fill('<div class="rounded-2xl bg-slate-800/80 border border-slate-700"></div>').join('');
+    },
+    startNewGame() { document.getElementById('matrix-start-overlay').classList.add('hidden'); this.level = 1; this.lives = 3; this.xp = 0; this.startLevel(); },
+    startLevel() {
+        this.clearTimers();
+        const size = this.level < 3 ? 3 : this.level < 7 ? 4 : 5;
+        const count = Math.min(size * size - 2, this.level + 2);
+        this.targets = new Set(); this.found = new Set(); this.phase = 'preview';
+        while (this.targets.size < count) this.targets.add(Math.floor(Math.random() * size * size));
+        document.getElementById('matrix-level').textContent = this.level;
+        document.getElementById('matrix-remaining').textContent = count;
+        document.getElementById('matrix-lives').textContent = '❤️'.repeat(this.lives);
+        document.getElementById('matrix-status').textContent = 'Deseni izle...';
+        const g = document.getElementById('matrix-grid'); g.style.gridTemplateColumns = `repeat(${size},1fr)`; g.innerHTML = '';
+        for (let i = 0; i < size * size; i++) {
+            const b = document.createElement('button');
+            b.className = 'matrix-tile rounded-2xl bg-slate-800 border border-slate-700';
+            b.onclick = () => this.tap(b, i, count);
+            g.appendChild(b);
+        }
+        this.timers.push(setTimeout(() => {
+            this.targets.forEach(i => g.children[i].classList.add('preview-lit'));
+            this.timers.push(setTimeout(() => {
+                this.targets.forEach(i => g.children[i].classList.remove('preview-lit'));
+                this.phase = 'input'; document.getElementById('matrix-status').textContent = 'Kareleri işaretle!';
+            }, 1500));
+        }, 250));
+    },
+    tap(b, i, count) {
+        if (this.phase !== 'input' || this.found.has(i)) return;
+        if (this.targets.has(i)) {
+            SoundFX.correct(); this.found.add(i); b.classList.add('found-lit');
+            document.getElementById('matrix-remaining').textContent = count - this.found.size;
+            if (this.found.size === count) {
+                this.phase = 'wait'; this.xp += 15 + this.level * 5;
+                document.getElementById('matrix-xp-earned').textContent = `+${this.xp} XP`;
+                this.timers.push(setTimeout(() => { this.level++; this.startLevel(); }, 700));
+            }
+        } else {
+            SoundFX.wrong(); this.lives--; b.classList.add('wrong-lit');
+            document.getElementById('matrix-lives').textContent = '❤️'.repeat(Math.max(0, this.lives));
+            if (this.lives <= 0) {
+                this.phase = 'over';
+                const done = this.level - 1;
+                const rec = done > StorageManager.data.records.matrixMaxLevel;
+                if (rec) StorageManager.data.records.matrixMaxLevel = done;
+                const earned = StorageManager.addXP(Math.max(15, this.xp));
+                App.showResult({ icon: '🧠', title: `Seviye ${this.level}`, subtitle: 'Görsel bellek egzersizi bitti.', xpEarned: earned, isNewRecord: rec, stats: [{ label: 'Tamamlanan', value: `${done}` }, { label: 'Rekor', value: `Svy ${StorageManager.data.records.matrixMaxLevel}` }] });
+            }
+        }
+    }
+};
+
+/* --- 3. STROOP --- */
+const STROOP_C = [
+    { id: 'red', name: 'KIRMIZI', hex: '#ef4444', cls: 'bg-red-500/20 border-red-500/50 text-red-300' },
+    { id: 'blue', name: 'MAVİ', hex: '#3b82f6', cls: 'bg-blue-500/20 border-blue-500/50 text-blue-300' },
+    { id: 'green', name: 'YEŞİL', hex: '#22c55e', cls: 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300' },
+    { id: 'yellow', name: 'SARI', hex: '#eab308', cls: 'bg-amber-400/20 border-amber-400/50 text-amber-300' },
+    { id: 'purple', name: 'MOR', hex: '#a855f7', cls: 'bg-purple-500/20 border-purple-500/50 text-purple-300' }
+];
+const StroopGame = {
+    tid: null, running: false, ok: 0, bad: 0, combo: 0, ink: 'red',
+    buildButtons() {
+        document.getElementById('stroop-buttons').innerHTML = STROOP_C.map((c, i) => `<button onclick="StroopGame.ans('${c.id}')" class="${i === 4 ? 'col-span-2 sm:col-span-1' : ''} ${c.cls} border-2 py-3.5 rounded-2xl font-extrabold text-sm active:scale-95">${c.name}</button>`).join('');
+    },
+    prepareIntro() { this.stopTimer(); document.getElementById('stroop-start-overlay').classList.remove('hidden'); },
+    stopTimer() { clearInterval(this.tid); this.tid = null; this.running = false; },
+    start() {
+        document.getElementById('stroop-start-overlay').classList.add('hidden');
+        this.ok = 0; this.bad = 0; this.combo = 0; this.running = true; this.next();
+        const t0 = performance.now();
+        this.tid = setInterval(() => {
+            const left = Math.max(0, 45 - (performance.now() - t0) / 1000);
+            document.getElementById('stroop-timer').textContent = `${Math.ceil(left)}s`;
+            document.getElementById('stroop-time-bar').style.width = `${(left / 45) * 100}%`;
+            if (left <= 0) this.finish();
+        }, 100);
+    },
+    next() {
+        const ink = STROOP_C[Math.floor(Math.random() * STROOP_C.length)];
+        const word = STROOP_C[Math.floor(Math.random() * STROOP_C.length)];
+        this.ink = ink.id;
+        const el = document.getElementById('stroop-word'); el.textContent = word.name; el.style.color = ink.hex;
+    },
+    ans(id) {
+        if (!this.running) return;
+        if (id === this.ink) { SoundFX.correct(); this.ok++; this.combo++; } else { SoundFX.wrong(); this.bad++; this.combo = 0; }
+        document.getElementById('stroop-correct').textContent = this.ok;
+        document.getElementById('stroop-combo').textContent = `${this.combo}x`;
+        const tot = this.ok + this.bad;
+        document.getElementById('stroop-accuracy').textContent = `${tot ? Math.round((this.ok / tot) * 100) : 100}%`;
+        this.next();
+    },
+    finish() {
+        this.stopTimer();
+        const rec = this.ok > StorageManager.data.records.stroopHighScore;
+        if (rec) StorageManager.data.records.stroopHighScore = this.ok;
+        const xp = StorageManager.addXP(Math.max(15, this.ok * 3));
+        App.showResult({ icon: '⚡', title: 'Süre Doldu!', subtitle: 'Stroop refleks analizi tamamlandı.', xpEarned: xp, isNewRecord: rec, stats: [{ label: 'Doğru', value: `${this.ok}` }, { label: 'Rekor', value: `${StorageManager.data.records.stroopHighScore}` }] });
+    }
+};
+
+/* --- 4. N-BACK --- */
+const NBackGame = {
+    n: 2, seq: [], idx: -1, running: false, resp: false, hits: 0, miss: 0, timers: [],
+    buildGrid() { document.getElementById('nback-grid').innerHTML = Array.from({ length: 9 }, (_, i) => `<div id="nback-c-${i}" class="nback-cell rounded-2xl bg-slate-800 border border-slate-700"></div>`).join(''); },
+    setLevel(n) {
+        this.stop(); this.n = n;
+        document.querySelectorAll('.nback-diff-btn').forEach(b => b.className = `nback-diff-btn flex-1 py-2 rounded-xl text-xs font-bold ${Number(b.dataset.n) === n ? 'bg-cyan-600 text-white' : 'text-slate-400'}`);
+        document.getElementById('nback-overlay-title').textContent = `${n}-Back Egzersizi`;
+        document.getElementById('nback-rule-text').textContent = `${n} adım önceki kareyle aynıysa EŞLEŞTİ'ye bas.`;
+        document.getElementById('nback-start-overlay').classList.remove('hidden');
+    },
+    stop() { this.timers.forEach(clearTimeout); this.timers = []; this.running = false; },
+    start() {
+        this.stop(); document.getElementById('nback-start-overlay').classList.add('hidden');
+        this.seq = []; for (let i = 0; i < 20; i++) this.seq.push(i >= this.n && Math.random() < 0.35 ? this.seq[i - this.n] : Math.floor(Math.random() * 9));
+        this.idx = -1; this.hits = 0; this.miss = 0; this.running = true; this.step();
+    },
+    step() {
+        if (!this.running) return;
+        if (this.idx >= this.n && !this.resp && this.seq[this.idx] === this.seq[this.idx - this.n]) { this.miss++; SoundFX.wrong(); }
+        this.idx++;
+        if (this.idx >= 20) {
+            this.stop();
+            const acc = Math.max(0, Math.round(((20 - this.n - this.miss) / (20 - this.n)) * 100));
+            const k = `nback${this.n}`, prev = StorageManager.data.records[k];
+            const rec = prev === null || acc > prev; if (rec) StorageManager.data.records[k] = acc;
+            const xp = StorageManager.addXP(Math.max(20, this.hits * 10 + 20));
+            return App.showResult({ icon: '🔄', title: `${this.n}-Back Bitti!`, subtitle: 'Çalışma belleği kaydedildi.', xpEarned: xp, isNewRecord: rec, stats: [{ label: 'Doğruluk', value: `%${acc}` }, { label: 'İsabet', value: `${this.hits}` }] });
+        }
+        this.resp = false;
+        document.getElementById('nback-turn').textContent = `${this.idx + 1}/20`;
+        document.getElementById('nback-hits').textContent = this.hits;
+        document.getElementById('nback-mistakes').textContent = this.miss;
+        document.getElementById('btn-nback-match').disabled = this.idx < this.n;
+        const c = document.getElementById(`nback-c-${this.seq[this.idx]}`);
+        c.classList.add('lit');
+        this.timers.push(setTimeout(() => c.classList.remove('lit'), 950));
+        this.timers.push(setTimeout(() => this.step(), 2100));
+    },
+    handleMatch() {
+        if (!this.running || this.idx < this.n || this.resp) return;
+        this.resp = true;
+        if (this.seq[this.idx] === this.seq[this.idx - this.n]) { this.hits++; SoundFX.correct(); document.getElementById('nback-feedback').textContent = 'İsabet ✓'; }
+        else { this.miss++; SoundFX.wrong(); document.getElementById('nback-feedback').textContent = 'Yanlış ✗'; }
+    }
+};
+
+/* --- 5. REVERSE --- */
+const REV_WORDS = ['Deniz', 'Kitap', 'Güneş', 'Bulut', 'Kale', 'Orman', 'Yıldız', 'Köprü', 'Saat', 'Harita', 'Rüzgar', 'Dağ', 'Irmak', 'Çınar', 'Fener', 'Pusula'];
+const ReverseGame = {
+    mode: 'number', level: 1, lives: 3, seq: [], inp: [], phase: 'idle', timers: [],
+    clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; },
+    setMode(m) {
+        this.clearTimers(); this.mode = m;
+        document.querySelectorAll('.reverse-mode-btn').forEach(b => b.className = `reverse-mode-btn flex-1 py-2 rounded-xl text-xs font-bold ${b.dataset.mode === m ? 'bg-fuchsia-600 text-white' : 'text-slate-400'}`);
+        this.prepareIntro();
+    },
+    prepareIntro() {
+        this.clearTimers(); this.level = 1; this.lives = 3;
+        document.getElementById('reverse-start-overlay').classList.remove('hidden');
+        document.getElementById('reverse-input-area').classList.add('hidden');
+    },
+    startNewGame() { document.getElementById('reverse-start-overlay').classList.add('hidden'); this.level = 1; this.lives = 3; this.round(); },
+    round() {
+        this.clearTimers(); const len = this.level + 2; this.inp = []; this.phase = 'show';
+        this.seq = this.mode === 'number'
+            ? Array.from({ length: len }, () => String(Math.floor(Math.random() * 10)))
+            : [...REV_WORDS].sort(() => Math.random() - 0.5).slice(0, len);
+        document.getElementById('reverse-level').textContent = this.level;
+        document.getElementById('reverse-length').textContent = len;
+        document.getElementById('reverse-lives').textContent = '❤️'.repeat(this.lives);
+        document.getElementById('reverse-status').textContent = 'İzle...';
+        document.getElementById('reverse-input-area').classList.add('hidden');
+        this.seq.forEach((v, i) => {
+            this.timers.push(setTimeout(() => { document.getElementById('reverse-display').textContent = v; SoundFX.click(); }, 300 + i * 950));
+            this.timers.push(setTimeout(() => { document.getElementById('reverse-display').textContent = ''; }, 300 + i * 950 + 780));
+        });
+        this.timers.push(setTimeout(() => {
+            this.phase = 'input'; document.getElementById('reverse-status').textContent = 'TERSTEN GİR!'; document.getElementById('reverse-display').textContent = '⏪';
+            const ia = document.getElementById('reverse-input-area'); ia.classList.remove('hidden'); ia.classList.add('flex');
+            document.getElementById('reverse-numpad').classList.toggle('hidden', this.mode !== 'number');
+            document.getElementById('reverse-numpad').classList.toggle('grid', this.mode === 'number');
+            document.getElementById('reverse-wordpad').classList.toggle('hidden', this.mode === 'number');
+            document.getElementById('reverse-wordpad').classList.toggle('flex', this.mode !== 'number');
+            if (this.mode === 'word') {
+                const choices = [...this.seq, ...REV_WORDS.filter(w => !this.seq.includes(w)).slice(0, 2)].sort(() => Math.random() - 0.5);
+                document.getElementById('reverse-word-choices').innerHTML = choices.map(w => `<button onclick="ReverseGame.inputWord('${w}')" class="py-2.5 px-2 rounded-xl bg-slate-800 text-xs font-bold">${w}</button>`).join('');
+            }
+            this.renderTokens();
+        }, 350 + len * 950));
+    },
+    inputNumber(d) { if (this.phase === 'input' && this.inp.length < this.seq.length) { this.inp.push(d); this.renderTokens(); } },
+    inputWord(w) { if (this.phase === 'input' && this.inp.length < this.seq.length && !this.inp.includes(w)) { this.inp.push(w); this.renderTokens(); } },
+    backspace() { this.inp.pop(); this.renderTokens(); },
+    clearInput() { this.inp = []; this.renderTokens(); },
+    renderTokens() {
+        document.getElementById('reverse-user-tokens').innerHTML = this.inp.map(x => `<span class="px-2.5 py-1 rounded-lg bg-fuchsia-500/25 text-fuchsia-200 font-extrabold text-xs">${x}</span>`).join('') || '<span class="text-xs text-slate-500">Sondan başa gir...</span>';
+        document.getElementById('btn-reverse-submit').disabled = this.inp.length !== this.seq.length;
+    },
+    submitAnswer() {
+        const ok = [...this.seq].reverse().every((v, i) => v === this.inp[i]);
+        if (ok) { SoundFX.correct(); this.level++; this.round(); }
+        else {
+            SoundFX.wrong(); this.lives--;
+            if (this.lives > 0) this.round();
+            else {
+                const done = this.level - 1;
+                const k = this.mode === 'number' ? 'reverseNumMax' : 'reverseWordMax';
+                if (done > StorageManager.data.records[k]) StorageManager.data.records[k] = done;
+                const xp = StorageManager.addXP(Math.max(15, done * 20));
+                App.showResult({ icon: '⏪', title: `Seviye ${this.level}`, subtitle: 'Tersine hatırlama tamamlandı.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Tamamlanan', value: `${done}` }, { label: 'Mod', value: this.mode === 'number' ? 'Sayı' : 'Kelime' }] });
+            }
+        }
+    }
+};
+
+/* --- 6. VOCAB (40 WORDS) --- */
+const VOCAB_40 = [
+    { id: 1, en: 'Slim', tr: 'İnce', opts: ['Uzun', 'Yaşlı', 'İnce', 'Şişman'], a: 2 },
+    { id: 2, en: 'Straight', tr: 'Düz', opts: ['Düz', 'Kısa', 'Kıvırcık', 'Dalgalı'], a: 0 },
+    { id: 3, en: 'Blonde', tr: 'Sarışın', opts: ['Esmer', 'Sarışın', 'Kumral', 'Kızıl'], a: 1 },
+    { id: 4, en: 'Middle-aged', tr: 'Orta yaşlı', opts: ['Yaşlı', 'Genç', 'Orta yaşlı', 'Bebek'], a: 2 },
+    { id: 5, en: 'Plump', tr: 'Tombul', opts: ['Zayıf', 'Kaslı', 'Tombul', 'Uzun'], a: 2 },
+    { id: 6, en: 'Curly', tr: 'Kıvırcık', opts: ['Düz', 'Kıvırcık', 'Dalgalı', 'Sarışın'], a: 1 },
+    { id: 7, en: 'Cheerful', tr: 'Neşeli', opts: ['Neşeli', 'Sinirli', 'Sessiz', 'İnatçı'], a: 0 },
+    { id: 8, en: 'Punctual', tr: 'Dakik', opts: ['Sabırsız', 'Uyumlu', 'Dikkatsiz', 'Dakik'], a: 3 },
+    { id: 9, en: 'Outgoing', tr: 'Dışa dönük', opts: ['Utangaç', 'Dışa dönük', 'Sessiz', 'Ciddi'], a: 1 },
+    { id: 10, en: 'Easygoing', tr: 'Uyumlu', opts: ['Uyumlu', 'Kibirli', 'Kaygılı', 'Sabırsız'], a: 0 },
+    { id: 11, en: 'Stubborn', tr: 'İnatçı', opts: ['Nazik', 'İnatçı', 'Dürüst', 'Yardımsever'], a: 1 },
+    { id: 12, en: 'Selfish', tr: 'Bencil', opts: ['Cömert', 'Güvenilir', 'Duyarlı', 'Bencil'], a: 3 },
+    { id: 13, en: 'Smart', tr: 'Zeki', opts: ['Kaba', 'Neşeli', 'Zeki', 'Tembel'], a: 2 },
+    { id: 14, en: 'Lazy', tr: 'Tembel', opts: ['Çalışkan', 'Aktif', 'Tembel', 'Sabırlı'], a: 2 },
+    { id: 15, en: 'Generous', tr: 'Cömert', opts: ['Cimri', 'Cömert', 'Bencil', 'İnatçı'], a: 1 },
+    { id: 16, en: 'Appearance', tr: 'Görünüş', opts: ['Davranış', 'Görünüş', 'Alışkanlık', 'Yetenek'], a: 1 },
+    { id: 17, en: 'Personality', tr: 'Kişilik', opts: ['Saç şekli', 'Kişilik', 'Boy', 'Göz rengi'], a: 1 },
+    { id: 18, en: 'Headscarf', tr: 'Başörtüsü', opts: ['Bileklik', 'Başörtüsü', 'Kemer', 'Eldiven'], a: 1 },
+    { id: 19, en: 'Injury', tr: 'Yaralanma', opts: ['Yaralanma', 'Antrenman', 'Yarışma', 'Başarı'], a: 0 },
+    { id: 20, en: 'Draw', tr: 'Berabere', opts: ['Başarı', 'Yenilgi', 'Berabere', 'Ödül'], a: 2 },
+    { id: 21, en: 'Net', tr: 'Ağ', opts: ['Kask', 'Ağ', 'Raket', 'Dizlik'], a: 1 },
+    { id: 22, en: 'Knee pad', tr: 'Diz koruyucu', opts: ['Bileklik', 'Dirseklik', 'Diz koruyucu', 'Kask'], a: 2 },
+    { id: 23, en: 'Racket', tr: 'Raket', opts: ['Raket', 'Paten', 'Kayak takımı', 'Eldiven'], a: 0 },
+    { id: 24, en: 'Trainers', tr: 'Spor ayakkabı', opts: ['Sandalet', 'Bot', 'Spor ayakkabı', 'Terlik'], a: 2 },
+    { id: 25, en: 'Hiking', tr: 'Doğa yürüyüşü', opts: ['Bisiklet', 'Doğa yürüyüşü', 'Yüzme', 'Paten'], a: 1 },
+    { id: 26, en: 'Archery', tr: 'Okçuluk', opts: ['Güreş', 'Halter', 'Dalış', 'Okçuluk'], a: 3 },
+    { id: 27, en: 'Arrow', tr: 'Ok', opts: ['Mayo', 'Yay', 'Ok', 'Baston'], a: 2 },
+    { id: 28, en: 'Spectator', tr: 'Seyirci', opts: ['Seyirci', 'Hakem', 'Antrenör', 'Kaptan'], a: 0 },
+    { id: 29, en: 'Equipment', tr: 'Ekipman', opts: ['Kural', 'Ekipman', 'Puan', 'Takım'], a: 1 },
+    { id: 30, en: 'Individual', tr: 'Bireysel', opts: ['Takım', 'Rakip', 'Beraber', 'Bireysel'], a: 3 },
+    { id: 31, en: 'Outdoor', tr: 'Açık hava', opts: ['Kapalı alan', 'Açık hava', 'Spor salonu', 'Saha'], a: 1 },
+    { id: 32, en: 'Weekday', tr: 'Hafta içi', opts: ['Hafta içi', 'Hafta sonu', 'Tatil', 'Gece'], a: 0 },
+    { id: 33, en: 'Once', tr: 'Bir kez', opts: ['Nadiren', 'İki kez', 'Bir kez', 'Her gün'], a: 2 },
+    { id: 34, en: 'How often', tr: 'Ne sıklıkla', opts: ['Ne kadar', 'Ne zaman', 'Ne sıklıkla', 'Ne süre'], a: 2 },
+    { id: 35, en: 'Train', tr: 'Antrenman yap', opts: ['Dinlenmek', 'Antrenman yap', 'Kaybetmek', 'İzlemek'], a: 1 },
+    { id: 36, en: 'Beat', tr: 'Yenmek', opts: ['Berabere', 'Yenilmek', 'Yenmek', 'Katılmak'], a: 2 },
+    { id: 37, en: 'Honest', tr: 'Dürüst', opts: ['Dürüst', 'Kibirli', 'Kıskanç', 'Kibar'], a: 0 },
+    { id: 38, en: 'Young', tr: 'Genç', opts: ['Orta yaşlı', 'Genç', 'Yaşlı', 'Yetişkin'], a: 1 },
+    { id: 39, en: 'Compete', tr: 'Yarışmak', opts: ['Yardım et', 'Yarışmak', 'Kazanmak', 'Kaybetmek'], a: 1 },
+    { id: 40, en: 'Opponent', tr: 'Rakip', opts: ['Arkadaş', 'Antrenör', 'Rakip', 'Seyirci'], a: 2 }
+];
+const VocabGame = {
+    subMode: 'cards', level: 1, cards: [], flipped: [], locked: false, matches: 0, moves: 0, sec: 0, tid: null,
+    qList: [], qIdx: 0, qOk: 0, qAns: false,
+    speak(t) {
+        if (!StorageManager.data.settings.tts || !('speechSynthesis' in window)) return;
+        try { window.speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; window.speechSynthesis.speak(u); } catch (e) {}
+    },
+    stopTimer() { clearInterval(this.tid); this.tid = null; },
+    setSubMode(m) {
+        this.stopTimer(); this.subMode = m;
+        document.querySelectorAll('.vocab-tab-btn').forEach(b => b.className = `vocab-tab-btn flex-1 py-2 rounded-xl text-xs font-bold ${b.dataset.vtab === m ? 'bg-sky-600 text-white' : 'text-slate-400'}`);
+        document.getElementById('vocab-cards-view').classList.toggle('hidden', m !== 'cards');
+        document.getElementById('vocab-quiz-view').classList.toggle('hidden', m === 'cards');
+        if (m === 'cards') this.selectLevel(this.level); else this.startQuiz(false);
+    },
+    selectLevel(l) {
+        this.level = l;
+        const lvls = [1, 2, 3, 4, 5, 'rand'];
+        document.getElementById('vocab-level-buttons').innerHTML = lvls.map(k => `<button onclick="VocabGame.selectLevel(${typeof k === 'number' ? k : `'${k}'`})" class="py-1.5 rounded-xl text-[11px] font-extrabold ${this.level === k ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300'}">${k === 'rand' ? '🎲 Karışık' : `Svy ${k}`}</button>`).join('');
+        this.restartCards();
+    },
+    restartCards() {
+        this.stopTimer(); this.flipped = []; this.locked = false; this.matches = 0; this.moves = 0; this.sec = 0;
+        document.getElementById('vocab-matches').textContent = '0/8';
+        document.getElementById('vocab-moves').textContent = '0';
+        document.getElementById('vocab-timer').textContent = '00:00';
+        const sub = this.level === 'rand' ? [...VOCAB_40].sort(() => Math.random() - 0.5).slice(0, 8) : VOCAB_40.slice((this.level - 1) * 8, this.level * 8);
+        const deck = []; sub.forEach(w => { deck.push({ id: w.id, l: 'en', t: w.en, m: false }); deck.push({ id: w.id, l: 'tr', t: w.tr, m: false }); });
+        this.cards = deck.sort(() => Math.random() - 0.5);
+        const g = document.getElementById('vocab-grid'); g.innerHTML = '';
+        this.cards.forEach((c, idx) => {
+            const d = document.createElement('div');
+            d.className = 'vocab-card-scene aspect-square cursor-pointer';
+            d.innerHTML = `<div class="vocab-card-inner"><div class="vocab-card-face bg-slate-800 border border-slate-700 flex items-center justify-center text-sky-400 font-black">✦</div><div class="vocab-card-face vocab-card-back ${c.l === 'en' ? 'bg-sky-950 border-sky-400' : 'bg-emerald-950 border-emerald-400'} border-2 p-1 flex items-center justify-center text-center text-[11px] sm:text-xs font-extrabold">${c.t}</div></div>`;
+            d.onclick = () => this.flip(idx, d);
+            g.appendChild(d);
+        });
+    },
+    flip(idx, el) {
+        const c = this.cards[idx];
+        if (this.locked || c.m || this.flipped.some(x => x.idx === idx)) return;
+        if (!this.tid) this.tid = setInterval(() => { this.sec++; document.getElementById('vocab-timer').textContent = `${String(Math.floor(this.sec / 60)).padStart(2, '0')}:${String(this.sec % 60).padStart(2, '0')}`; }, 1000);
+        el.classList.add('is-flipped'); if (c.l === 'en') this.speak(c.t);
+        this.flipped.push({ idx, c, el });
+        if (this.flipped.length === 2) {
+            this.moves++; document.getElementById('vocab-moves').textContent = this.moves; this.locked = true;
+            const [a, b] = this.flipped;
+            if (a.c.id === b.c.id && a.c.l !== b.c.l) {
+                a.c.m = b.c.m = true; this.matches++; SoundFX.correct();
+                document.getElementById('vocab-matches').textContent = `${this.matches}/8`;
+                this.flipped = []; this.locked = false;
+                if (this.matches === 8) {
+                    this.stopTimer();
+                    const xp = StorageManager.addXP(45);
+                    App.showResult({ icon: '📘', title: 'Kelime Seti Tamam!', subtitle: 'Unit 1-2 kelime eşleştirme bitti.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Hamle', value: `${this.moves}` }, { label: 'Süre', value: `${this.sec}s` }] });
+                }
+            } else {
+                SoundFX.wrong();
+                setTimeout(() => { a.el.classList.remove('is-flipped'); b.el.classList.remove('is-flipped'); this.flipped = []; this.locked = false; }, 750);
+            }
+        }
+    },
+    startQuiz(shuf) {
+        this.qList = shuf ? [...VOCAB_40].sort(() => Math.random() - 0.5) : [...VOCAB_40];
+        this.qIdx = 0; this.qOk = 0; this.renderQ();
+    },
+    speakQuizWord() { if (this.qList[this.qIdx]) this.speak(this.qList[this.qIdx].en); },
+    renderQ() {
+        const q = this.qList[this.qIdx]; this.qAns = false;
+        document.getElementById('vquiz-progress-text').textContent = `Soru ${this.qIdx + 1} / 40`;
+        document.getElementById('vquiz-correct').textContent = this.qOk;
+        document.getElementById('vquiz-word').textContent = `${q.id}. ${q.en}`;
+        document.getElementById('vquiz-feedback').textContent = '';
+        document.getElementById('btn-vquiz-next').disabled = true;
+        document.getElementById('vquiz-options').innerHTML = q.opts.map((o, i) => `<button onclick="VocabGame.ansQ(${i}, this)" class="p-3 rounded-2xl bg-slate-900 border border-slate-800 text-left text-xs sm:text-sm font-bold">${['A', 'B', 'C', 'D'][i]}) ${o}</button>`).join('');
+    },
+    ansQ(i, btn) {
+        if (this.qAns) return; this.qAns = true;
+        const q = this.qList[this.qIdx];
+        if (i === q.a) { this.qOk++; SoundFX.correct(); btn.classList.add('border-emerald-400', 'bg-emerald-500/20'); document.getElementById('vquiz-feedback').textContent = 'Doğru ✓'; }
+        else { SoundFX.wrong(); btn.classList.add('border-rose-500', 'bg-rose-500/20'); document.getElementById('vquiz-feedback').textContent = `Doğrusu: ${q.tr}`; }
+        document.getElementById('btn-vquiz-next').disabled = false;
+    },
+    nextQuizQuestion() {
+        if (this.qIdx < 39) { this.qIdx++; this.renderQ(); }
+        else {
+            if (this.qOk > StorageManager.data.records.vocabQuizBest) StorageManager.data.records.vocabQuizBest = this.qOk;
+            const xp = StorageManager.addXP(Math.max(20, this.qOk * 3));
+            App.showResult({ icon: '📝', title: '40 Soruluk Test Bitti!', subtitle: 'Unit 1-2 test sonucu kaydedildi.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Doğru', value: `${this.qOk}/40` }, { label: 'Rekor', value: `${StorageManager.data.records.vocabQuizBest}/40` }] });
+        }
+    }
+};
+
+/* --- 7. CORSI BLOCKS --- */
+const CorsiGame = {
+    level: 1, lives: 3, seq: [], step: 0, phase: 'idle', timers: [],
+    clearTimers() { this.timers.forEach(clearTimeout); this.timers = []; },
+    prepareIntro() {
+        this.clearTimers(); this.level = 1; this.lives = 3;
+        document.getElementById('corsi-start-overlay').classList.remove('hidden');
+        document.getElementById('corsi-grid').innerHTML = Array.from({ length: 16 }, (_, i) => `<button id="corsi-c-${i}" onclick="CorsiGame.tap(${i})" class="corsi-cell rounded-2xl bg-slate-800 border border-slate-700"></button>`).join('');
+    },
+    startNewGame() { document.getElementById('corsi-start-overlay').classList.add('hidden'); this.round(); },
+    round() {
+        this.clearTimers(); const len = this.level + 2; this.seq = []; this.step = 0; this.phase = 'show';
+        while (this.seq.length < len) { const r = Math.floor(Math.random() * 16); if (!this.seq.includes(r)) this.seq.push(r); }
+        document.getElementById('corsi-level').textContent = this.level;
+        document.getElementById('corsi-step').textContent = `0/${len}`;
+        document.getElementById('corsi-lives').textContent = '❤️'.repeat(this.lives);
+        document.getElementById('corsi-status').textContent = 'Sırayı izle...';
+        this.seq.forEach((cellIdx, i) => {
+            this.timers.push(setTimeout(() => { document.getElementById(`corsi-c-${cellIdx}`).classList.add('lit'); SoundFX.click(); }, 300 + i * 750));
+            this.timers.push(setTimeout(() => { document.getElementById(`corsi-c-${cellIdx}`).classList.remove('lit'); }, 300 + i * 750 + 520));
+        });
+        this.timers.push(setTimeout(() => { this.phase = 'input'; document.getElementById('corsi-status').textContent = 'Aynı sırayla dokun!'; }, 350 + len * 750));
+    },
+    tap(i) {
+        if (this.phase !== 'input') return;
+        const el = document.getElementById(`corsi-c-${i}`);
+        if (i === this.seq[this.step]) {
+            SoundFX.correct(); el.classList.add('lit'); setTimeout(() => el.classList.remove('lit'), 250);
+            this.step++; document.getElementById('corsi-step').textContent = `${this.step}/${this.seq.length}`;
+            if (this.step === this.seq.length) { this.phase = 'wait'; this.level++; setTimeout(() => this.round(), 650); }
+        } else {
+            SoundFX.wrong(); this.lives--;
+            if (this.lives > 0) this.round();
+            else {
+                const done = this.level - 1;
+                if (done > StorageManager.data.records.corsiMax) StorageManager.data.records.corsiMax = done;
+                const xp = StorageManager.addXP(Math.max(15, done * 20));
+                App.showResult({ icon: '👣', title: `Seviye ${this.level}`, subtitle: 'Sıralı uzamsal bellek tamamlandı.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Tamamlanan', value: `${done}` }, { label: 'Rekor', value: `Svy ${StorageManager.data.records.corsiMax}` }] });
+            }
+        }
+    }
+};
+
+/* --- 8. FLANKER --- */
+const FlankerGame = {
+    tid: null, running: false, ok: 0, combo: 0, dir: 'L',
+    prepareIntro() { this.stop(); document.getElementById('flanker-start-overlay').classList.remove('hidden'); },
+    stop() { clearInterval(this.tid); this.tid = null; this.running = false; },
+    start() {
+        document.getElementById('flanker-start-overlay').classList.add('hidden');
+        this.ok = 0; this.combo = 0; this.running = true; this.next();
+        const t0 = performance.now();
+        this.tid = setInterval(() => {
+            const l = Math.max(0, 40 - (performance.now() - t0) / 1000);
+            document.getElementById('flanker-timer').textContent = `${Math.ceil(l)}s`;
+            if (l <= 0) {
+                this.stop();
+                if (this.ok > StorageManager.data.records.flankerBest) StorageManager.data.records.flankerBest = this.ok;
+                const xp = StorageManager.addXP(Math.max(15, this.ok * 2));
+                App.showResult({ icon: '🎯', title: 'Süre Doldu!', subtitle: 'Yön çatışması tamamlandı.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Doğru', value: `${this.ok}` }, { label: 'Rekor', value: `${StorageManager.data.records.flankerBest}` }] });
+            }
+        }, 100);
+    },
+    next() {
+        this.dir = Math.random() < 0.5 ? 'L' : 'R';
+        const flank = Math.random() < 0.75 ? (this.dir === 'L' ? '▶' : '◀') : (this.dir === 'L' ? '◀' : '▶');
+        const mid = this.dir === 'L' ? '◀' : '▶';
+        document.getElementById('flanker-arrows').textContent = `${flank} ${flank} ${mid} ${flank} ${flank}`;
+    },
+    answer(d) {
+        if (!this.running) return;
+        if (d === this.dir) { SoundFX.correct(); this.ok++; this.combo++; } else { SoundFX.wrong(); this.combo = 0; }
+        document.getElementById('flanker-correct').textContent = this.ok;
+        document.getElementById('flanker-combo').textContent = `${this.combo}x`;
+        this.next();
+    }
+};
+
+/* --- 9. MATH --- */
+const MathGame = {
+    tid: null, running: false, ok: 0, ansVal: 0,
+    prepareIntro() { this.stop(); document.getElementById('math-start-overlay').classList.remove('hidden'); },
+    stop() { clearInterval(this.tid); this.tid = null; this.running = false; },
+    start() {
+        document.getElementById('math-start-overlay').classList.add('hidden');
+        this.ok = 0; this.running = true; this.next();
+        const t0 = performance.now();
+        this.tid = setInterval(() => {
+            const l = Math.max(0, 60 - (performance.now() - t0) / 1000);
+            document.getElementById('math-timer').textContent = `${Math.ceil(l)}s`;
+            if (l <= 0) {
+                this.stop();
+                if (this.ok > StorageManager.data.records.mathBest) StorageManager.data.records.mathBest = this.ok;
+                const xp = StorageManager.addXP(Math.max(15, this.ok * 3));
+                App.showResult({ icon: '🧮', title: 'Süre Doldu!', subtitle: 'Zihinsel işlem hızı kaydedildi.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Doğru', value: `${this.ok}` }, { label: 'Rekor', value: `${StorageManager.data.records.mathBest}` }] });
+            }
+        }, 100);
+    },
+    next() {
+        const lvl = 1 + Math.floor(this.ok / 5);
+        document.getElementById('math-level').textContent = lvl;
+        const a = Math.floor(Math.random() * (10 + lvl * 5)) + 3;
+        const b = Math.floor(Math.random() * (8 + lvl * 3)) + 2;
+        const op = lvl > 2 && Math.random() < 0.35 ? '×' : (Math.random() < 0.5 ? '+' : '-');
+        const x = op === '-' && a < b ? b : a, y = op === '-' && a < b ? a : b;
+        this.ansVal = op === '+' ? x + y : op === '-' ? x - y : x * y;
+        document.getElementById('math-expr').textContent = `${x} ${op} ${y} = ?`;
+        const opts = new Set([this.ansVal]);
+        while (opts.size < 4) opts.add(this.ansVal + (Math.floor(Math.random() * 9) - 4) || this.ansVal + 3);
+        document.getElementById('math-options').innerHTML = [...opts].sort(() => Math.random() - 0.5).map(v => `<button onclick="MathGame.pick(${v})" class="py-4 rounded-2xl bg-slate-800 hover:bg-sky-600/30 border border-slate-700 text-xl font-black">${v}</button>`).join('');
+    },
+    pick(v) {
+        if (!this.running) return;
+        if (v === this.ansVal) { SoundFX.correct(); this.ok++; document.getElementById('math-correct').textContent = this.ok; }
+        else SoundFX.wrong();
+        this.next();
+    }
+};
+
+/* --- 10. VISUAL SEARCH --- */
+const SEARCH_PAIRS = [['O', 'Q'], ['8', 'B'], ['E', 'F'], ['M', 'N'], ['5', 'S'], ['6', 'G'], ['P', 'R']];
+const SearchGame = {
+    tid: null, running: false, score: 0, oddIdx: 0,
+    prepareIntro() { this.stop(); document.getElementById('search-start-overlay').classList.remove('hidden'); },
+    stop() { clearInterval(this.tid); this.tid = null; this.running = false; },
+    start() {
+        document.getElementById('search-start-overlay').classList.add('hidden');
+        this.score = 0; this.running = true; this.next();
+        const t0 = performance.now();
+        this.tid = setInterval(() => {
+            const l = Math.max(0, 45 - (performance.now() - t0) / 1000);
+            document.getElementById('search-timer').textContent = `${Math.ceil(l)}s`;
+            if (l <= 0) {
+                this.stop();
+                if (this.score > StorageManager.data.records.searchBest) StorageManager.data.records.searchBest = this.score;
+                const xp = StorageManager.addXP(Math.max(15, this.score * 4));
+                App.showResult({ icon: '🔍', title: 'Süre Doldu!', subtitle: 'Görsel tarama skoru kaydedildi.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Bulunan', value: `${this.score}` }, { label: 'Rekor', value: `${StorageManager.data.records.searchBest}` }] });
+            }
+        }, 100);
+    },
+    next() {
+        const [base, odd] = SEARCH_PAIRS[Math.floor(Math.random() * SEARCH_PAIRS.length)];
+        this.oddIdx = Math.floor(Math.random() * 36);
+        document.getElementById('search-target-char').textContent = odd;
+        document.getElementById('search-grid').innerHTML = Array.from({ length: 36 }, (_, i) => `<button onclick="SearchGame.tap(${i})" class="rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-lg font-black text-slate-200">${i === this.oddIdx ? odd : base}</button>`).join('');
+    },
+    tap(i) {
+        if (!this.running) return;
+        if (i === this.oddIdx) { SoundFX.correct(); this.score++; document.getElementById('search-score').textContent = this.score; this.next(); }
+        else SoundFX.wrong();
+    }
+};
+
+/* --- 11. ASSOCIATION MEMORY --- */
+const ASSOC_POOL = [
+    ['Ankara', '06'], ['İstanbul', '34'], ['Trabzon', '61'], ['İzmir', '35'],
+    ['Mimar', 'Sinan'], ['Kaptan', 'Derya'], ['Piri', 'Reis'], ['Evliya', 'Çelebi'],
+    ['Güneş', 'Yıldız'], ['Pusula', 'Kuzey'], ['Kalem', 'Mürekkep'], ['Harita', 'Ölçek']
+];
+const AssocGame = {
+    round: 1, score: 0, pairs: [], qIdx: 0,
+    startGame() { this.round = 1; this.score = 0; this.setupRound(); },
+    setupRound() {
+        this.pairs = [...ASSOC_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
+        this.qIdx = 0;
+        document.getElementById('assoc-round').textContent = `${this.round}/3`;
+        document.getElementById('assoc-score').textContent = this.score;
+        document.getElementById('assoc-phase').textContent = 'Ezberle';
+        document.getElementById('btn-assoc-ready').classList.remove('hidden');
+        document.getElementById('assoc-board').innerHTML = this.pairs.map(p => `
+            <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-800 border border-slate-700 text-sm font-extrabold">
+                <span class="text-teal-300">${p[0]}</span><span class="text-slate-500">⟷</span><span class="text-amber-300">${p[1]}</span>
+            </div>
+        `).join('');
+    },
+    startQuestions() {
+        document.getElementById('btn-assoc-ready').classList.add('hidden');
+        document.getElementById('assoc-phase').textContent = 'Eşleştir';
+        this.askQ();
+    },
+    askQ() {
+        const [k, ans] = this.pairs[this.qIdx];
+        const opts = [...new Set([ans, ...ASSOC_POOL.map(x => x[1])])].slice(0, 4).sort(() => Math.random() - 0.5);
+        document.getElementById('assoc-board').innerHTML = `
+            <p class="text-center text-xs text-slate-400">Bu kavramın eşi hangisiydi?</p>
+            <div class="text-center text-2xl font-black text-teal-300 py-2">${k}</div>
+            <div class="grid grid-cols-2 gap-2">${opts.map(o => `<button onclick="AssocGame.ans('${o}','${ans}')" class="py-3 rounded-xl bg-slate-800 hover:bg-teal-600/30 border border-slate-700 text-sm font-extrabold">${o}</button>`).join('')}</div>
+        `;
+    },
+    ans(pick, ans) {
+        if (pick === ans) { SoundFX.correct(); this.score++; } else SoundFX.wrong();
+        document.getElementById('assoc-score').textContent = this.score;
+        this.qIdx++;
+        if (this.qIdx < 3) this.askQ();
+        else if (this.round < 3) { this.round++; this.setupRound(); }
+        else {
+            if (this.score > StorageManager.data.records.assocBest) StorageManager.data.records.assocBest = this.score;
+            const xp = StorageManager.addXP(Math.max(20, this.score * 8));
+            App.showResult({ icon: '🔗', title: 'Çağrışım Testi Bitti!', subtitle: 'İlişkisel bellek skoru kaydedildi.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Doğru', value: `${this.score}/9` }, { label: 'Rekor', value: `${StorageManager.data.records.assocBest}/9` }] });
+        }
+    }
+};
+
+/* --- 12. NEON SNAKE --- */
+const SnakeGame = {
+    mode: 'classic', running: false, tid: null, snake: [], dir: { x: 1, y: 0 }, nextDir: { x: 1, y: 0 },
+    food: { x: 10, y: 10, type: 'normal' }, score: 0, combo: 1, lastEat: 0, shield: false,
+    setMode(m) {
+        this.mode = m;
+        document.getElementById('snake-mode-classic').className = `px-2.5 py-1.5 rounded-lg text-xs font-bold ${m === 'classic' ? 'bg-emerald-600 text-white' : 'text-slate-400'}`;
+        document.getElementById('snake-mode-portal').className = `px-2.5 py-1.5 rounded-lg text-xs font-bold ${m === 'portal' ? 'bg-emerald-600 text-white' : 'text-slate-400'}`;
+    },
+    prepare() { this.stop(); this.setMode(this.mode); document.getElementById('snake-overlay').classList.remove('hidden'); },
+    stop() { clearInterval(this.tid); this.tid = null; this.running = false; },
+    start() {
+        this.stop(); document.getElementById('snake-overlay').classList.add('hidden');
+        this.snake = [{ x: 8, y: 9 }, { x: 7, y: 9 }, { x: 6, y: 9 }];
+        this.dir = { x: 1, y: 0 }; this.nextDir = { x: 1, y: 0 }; this.score = 0; this.combo = 1; this.shield = false;
+        this.spawnFood(); this.running = true;
+        this.tid = setInterval(() => this.tick(), 125);
+    },
+    setDir(x, y) { if (this.dir.x + x !== 0 || this.dir.y + y !== 0) this.nextDir = { x, y }; },
+    spawnFood() {
+        const r = Math.random();
+        this.food = { x: Math.floor(Math.random() * 18), y: Math.floor(Math.random() * 18), type: r < 0.18 ? 'gold' : r < 0.3 ? 'shield' : 'normal' };
+    },
+    tick() {
+        if (!this.running) return;
+        this.dir = this.nextDir;
+        let nx = this.snake[0].x + this.dir.x, ny = this.snake[0].y + this.dir.y;
+        if (this.mode === 'portal') { nx = (nx + 18) % 18; ny = (ny + 18) % 18; }
+        else if (nx < 0 || nx >= 18 || ny < 0 || ny >= 18) return this.gameOver();
+        if (this.snake.some(s => s.x === nx && s.y === ny)) {
+            if (this.shield) { this.shield = false; SoundFX.wrong(); } else return this.gameOver();
+        }
+        this.snake.unshift({ x: nx, y: ny });
+        if (nx === this.food.x && ny === this.food.y) {
+            SoundFX.correct();
+            const now = performance.now();
+            this.combo = now - this.lastEat < 3200 ? Math.min(5, this.combo + 1) : 1;
+            this.lastEat = now;
+            if (this.food.type === 'shield') this.shield = true;
+            this.score += (this.food.type === 'gold' ? 30 : 10) * this.combo;
+            this.spawnFood();
+        } else this.snake.pop();
+        document.getElementById('snake-score').textContent = this.score;
+        document.getElementById('snake-combo').textContent = `${this.combo}x`;
+        document.getElementById('snake-shield-badge').classList.toggle('hidden', !this.shield);
+        this.draw();
+    },
+    draw() {
+        const c = document.getElementById('snake-canvas'), ctx = c.getContext('2d');
+        ctx.fillStyle = '#050811'; ctx.fillRect(0, 0, 360, 360);
+        ctx.fillStyle = this.food.type === 'gold' ? '#fbbf24' : this.food.type === 'shield' ? '#38bdf8' : '#f43f5e';
+        ctx.beginPath(); ctx.arc(this.food.x * 20 + 10, this.food.y * 20 + 10, 8, 0, Math.PI * 2); ctx.fill();
+        this.snake.forEach((s, i) => {
+            ctx.fillStyle = i === 0 ? '#34d399' : '#10b981';
+            ctx.fillRect(s.x * 20 + 2, s.y * 20 + 2, 16, 16);
+        });
+    },
+    gameOver() {
+        this.stop();
+        const rec = this.score > StorageManager.data.records.snakeBest;
+        if (rec) StorageManager.data.records.snakeBest = this.score;
+        const xp = StorageManager.addXP(Math.max(15, Math.round(this.score / 5)));
+        App.showResult({ icon: '🐍', title: 'Oyun Bitti!', subtitle: 'Neon Yılan skoru kaydedildi.', xpEarned: xp, isNewRecord: rec, stats: [{ label: 'Skor', value: `${this.score}` }, { label: 'Rekor', value: `${StorageManager.data.records.snakeBest}` }] });
+    }
+};
+
+/* --- 13. CYBER TETRIS --- */
+const TETRO = [
+    { n: 'I', c: '#06b6d4', m: [[1, 1, 1, 1]] }, { n: 'O', c: '#eab308', m: [[1, 1], [1, 1]] },
+    { n: 'T', c: '#a855f7', m: [[0, 1, 0], [1, 1, 1]] }, { n: 'L', c: '#f97316', m: [[1, 0], [1, 0], [1, 1]] },
+    { n: 'S', c: '#22c55e', m: [[0, 1, 1], [1, 1, 0]] }, { n: 'Z', c: '#ef4444', m: [[1, 1, 0], [0, 1, 1]] }
+];
+const TetrisGame = {
+    board: [], cur: null, nextP: null, holdP: null, canHold: true, score: 0, lines: 0, tid: null, running: false,
+    prepare() { this.stop(); document.getElementById('tetris-overlay').classList.remove('hidden'); },
+    stop() { clearInterval(this.tid); this.tid = null; this.running = false; },
+    start() {
+        this.stop(); document.getElementById('tetris-overlay').classList.add('hidden');
+        this.board = Array.from({ length: 18 }, () => Array(10).fill(null));
+        this.score = 0; this.lines = 0; this.holdP = null; this.nextP = this.randPiece();
+        this.spawn(); this.running = true;
+        this.tid = setInterval(() => this.softDrop(), 520);
+    },
+    randPiece() { const t = TETRO[Math.floor(Math.random() * TETRO.length)]; return { n: t.n, c: t.c, m: t.m.map(r => [...r]), x: 3, y: 0 }; },
+    spawn() {
+        this.cur = this.nextP; this.cur.x = 3; this.cur.y = 0; this.nextP = this.randPiece(); this.canHold = true;
+        document.getElementById('tetris-next').textContent = this.nextP.n;
+        document.getElementById('tetris-hold').textContent = this.holdP ? this.holdP.n : '-';
+        if (this.collide(this.cur.x, this.cur.y, this.cur.m)) this.gameOver();
+        this.draw();
+    },
+    collide(ox, oy, m) {
+        for (let r = 0; r < m.length; r++) for (let c = 0; c < m[r].length; c++) {
+            if (!m[r][c]) continue;
+            const nx = ox + c, ny = oy + r;
+            if (nx < 0 || nx >= 10 || ny >= 18 || (ny >= 0 && this.board[ny][nx])) return true;
+        }
+        return false;
+    },
+    move(dx) { if (this.running && !this.collide(this.cur.x + dx, this.cur.y, this.cur.m)) { this.cur.x += dx; this.draw(); } },
+    rotate() {
+        if (!this.running) return;
+        const rot = this.cur.m[0].map((_, i) => this.cur.m.map(r => r[i]).reverse());
+        if (!this.collide(this.cur.x, this.cur.y, rot)) { this.cur.m = rot; SoundFX.click(); this.draw(); }
+    },
+    hold() {
+        if (!this.running || !this.canHold) return;
+        this.canHold = false;
+        const temp = { n: this.cur.n, c: this.cur.c, m: TETRO.find(t => t.n === this.cur.n).m.map(r => [...r]), x: 3, y: 0 };
+        if (!this.holdP) { this.holdP = temp; this.spawn(); }
+        else { this.cur = this.holdP; this.cur.x = 3; this.cur.y = 0; this.holdP = temp; }
+        document.getElementById('tetris-hold').textContent = this.holdP.n;
+        this.draw();
+    },
+    softDrop() {
+        if (!this.running) return;
+        if (!this.collide(this.cur.x, this.cur.y + 1, this.cur.m)) this.cur.y++;
+        else this.lock();
+        this.draw();
+    },
+    hardDrop() { if (!this.running) return; while (!this.collide(this.cur.x, this.cur.y + 1, this.cur.m)) this.cur.y++; this.lock(); this.draw(); },
+    lock() {
+        this.cur.m.forEach((r, ri) => r.forEach((v, ci) => { if (v && this.cur.y + ri >= 0) this.board[this.cur.y + ri][this.cur.x + ci] = this.cur.c; }));
+        let cleared = 0;
+        this.board = this.board.filter(row => { if (row.every(Boolean)) { cleared++; return false; } return true; });
+        while (this.board.length < 18) this.board.unshift(Array(10).fill(null));
+        if (cleared) { SoundFX.correct(); this.lines += cleared; this.score += [0, 100, 300, 500, 800][cleared]; }
+        document.getElementById('tetris-score').textContent = this.score;
+        document.getElementById('tetris-lines').textContent = this.lines;
+        this.spawn();
+    },
+    draw() {
+        const ctx = document.getElementById('tetris-canvas').getContext('2d');
+        ctx.fillStyle = '#050811'; ctx.fillRect(0, 0, 240, 420);
+        const s = 23.3;
+        this.board.forEach((r, ri) => r.forEach((c, ci) => { if (c) { ctx.fillStyle = c; ctx.fillRect(ci * 24 + 1, ri * s + 1, 22, s - 2); } }));
+        if (this.cur) {
+            let gy = this.cur.y; while (!this.collide(this.cur.x, gy + 1, this.cur.m)) gy++;
+            this.cur.m.forEach((r, ri) => r.forEach((v, ci) => {
+                if (!v) return;
+                ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.strokeRect((this.cur.x + ci) * 24 + 2, (gy + ri) * s + 2, 20, s - 4);
+                ctx.fillStyle = this.cur.c; ctx.fillRect((this.cur.x + ci) * 24 + 1, (this.cur.y + ri) * s + 1, 22, s - 2);
+            }));
+        }
+    },
+    gameOver() {
+        this.stop();
+        const rec = this.score > StorageManager.data.records.tetrisBest;
+        if (rec) StorageManager.data.records.tetrisBest = this.score;
+        const xp = StorageManager.addXP(Math.max(20, Math.round(this.score / 15)));
+        App.showResult({ icon: '🧱', title: 'Tetris Bitti!', subtitle: 'Siber Tetris skoru kaydedildi.', xpEarned: xp, isNewRecord: rec, stats: [{ label: 'Skor', value: `${this.score}` }, { label: 'Satır', value: `${this.lines}` }] });
+    }
+};
+
+/* --- 14. NEON BREAKOUT --- */
+const BreakoutGame = {
+    raf: null, running: false, score: 0, lives: 3, paddleX: 140, balls: [], bricks: [],
+    prepare() {
+        this.stop(); document.getElementById('breakout-overlay').classList.remove('hidden');
+        const c = document.getElementById('breakout-canvas');
+        c.onpointermove = e => { const r = c.getBoundingClientRect(); this.paddleX = Math.max(0, Math.min(280, ((e.clientX - r.left) / r.width) * 360 - 40)); };
+    },
+    stop() { cancelAnimationFrame(this.raf); this.running = false; },
+    start() {
+        document.getElementById('breakout-overlay').classList.add('hidden');
+        this.score = 0; this.lives = 3; this.balls = [{ x: 180, y: 340, dx: 3.2, dy: -3.5 }];
+        this.bricks = [];
+        for (let r = 0; r < 5; r++) for (let col = 0; col < 6; col++) this.bricks.push({ x: 12 + col * 57, y: 36 + r * 24, alive: true, c: ['#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#8b5cf6'][r] });
+        this.running = true; this.loop();
+    },
+    loop() {
+        if (!this.running) return;
+        const ctx = document.getElementById('breakout-canvas').getContext('2d');
+        ctx.fillStyle = '#050811'; ctx.fillRect(0, 0, 360, 420);
+        this.bricks.forEach(b => { if (b.alive) { ctx.fillStyle = b.c; ctx.fillRect(b.x, b.y, 51, 18); } });
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(this.paddleX, 390, 80, 10);
+        this.balls.forEach(ball => {
+            ball.x += ball.dx; ball.y += ball.dy;
+            if (ball.x < 6 || ball.x > 354) ball.dx *= -1;
+            if (ball.y < 6) ball.dy *= -1;
+            if (ball.y > 384 && ball.y < 398 && ball.x > this.paddleX && ball.x < this.paddleX + 80) ball.dy = -Math.abs(ball.dy);
+            this.bricks.forEach(b => {
+                if (b.alive && ball.x > b.x && ball.x < b.x + 51 && ball.y > b.y && ball.y < b.y + 18) {
+                    b.alive = false; ball.dy *= -1; this.score += 25; SoundFX.correct();
+                    if (Math.random() < 0.15 && this.balls.length < 3) this.balls.push({ x: ball.x, y: ball.y, dx: -ball.dx, dy: ball.dy });
+                }
+            });
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ball.x, ball.y, 6, 0, Math.PI * 2); ctx.fill();
+        });
+        this.balls = this.balls.filter(b => b.y < 425);
+        if (!this.balls.length) {
+            this.lives--; SoundFX.wrong();
+            if (this.lives <= 0) return this.finish();
+            this.balls = [{ x: 180, y: 340, dx: 3.2, dy: -3.5 }];
+        }
+        if (this.bricks.every(b => !b.alive)) return this.finish();
+        document.getElementById('breakout-score').textContent = this.score;
+        document.getElementById('breakout-lives').textContent = '❤️'.repeat(this.lives);
+        this.raf = requestAnimationFrame(() => this.loop());
+    },
+    finish() {
+        this.stop();
+        const rec = this.score > StorageManager.data.records.breakoutBest;
+        if (rec) StorageManager.data.records.breakoutBest = this.score;
+        const xp = StorageManager.addXP(Math.max(20, Math.round(this.score / 10)));
+        App.showResult({ icon: '🏓', title: 'Breakout Bitti!', subtitle: 'Tuğla kırma skoru kaydedildi.', xpEarned: xp, isNewRecord: rec, stats: [{ label: 'Skor', value: `${this.score}` }, { label: 'Rekor', value: `${StorageManager.data.records.breakoutBest}` }] });
+    }
+};
+
+/* --- 15. 2048 --- */
+const Game2048 = {
+    grid: [], prev: null, score: 0,
+    init() {
+        this.grid = Array(16).fill(0); this.score = 0; this.prev = null;
+        this.addTile(); this.addTile(); this.render();
+    },
+    addTile() {
+        const empty = this.grid.map((v, i) => v === 0 ? i : -1).filter(i => i >= 0);
+        if (empty.length) this.grid[empty[Math.floor(Math.random() * empty.length)]] = Math.random() < 0.9 ? 2 : 4;
+    },
+    undo() { if (this.prev) { this.grid = [...this.prev]; this.prev = null; this.render(); } },
+    move(dir) {
+        const old = [...this.grid];
+        const slide = r => {
+            let a = r.filter(Boolean);
+            for (let i = 0; i < a.length - 1; i++) if (a[i] === a[i + 1]) { a[i] *= 2; this.score += a[i]; a[i + 1] = 0; }
+            a = a.filter(Boolean); while (a.length < 4) a.push(0); return a;
+        };
+        for (let i = 0; i < 4; i++) {
+            let line = dir === 'L' || dir === 'R' ? [0, 1, 2, 3].map(c => this.grid[i * 4 + c]) : [0, 1, 2, 3].map(r => this.grid[r * 4 + i]);
+            if (dir === 'R' || dir === 'D') line.reverse();
+            line = slide(line);
+            if (dir === 'R' || dir === 'D') line.reverse();
+            line.forEach((v, idx) => { if (dir === 'L' || dir === 'R') this.grid[i * 4 + idx] = v; else this.grid[idx * 4 + i] = v; });
+        }
+        if (old.some((v, i) => v !== this.grid[i])) { this.prev = old; SoundFX.click(); this.addTile(); this.render(); }
+    },
+    render() {
+        document.getElementById('g2048-score').textContent = this.score;
+        if (this.score > StorageManager.data.records.g2048Best) { StorageManager.data.records.g2048Best = this.score; StorageManager.save(); }
+        document.getElementById('g2048-best').textContent = StorageManager.data.records.g2048Best;
+        document.getElementById('g2048-grid').innerHTML = this.grid.map(v => `<div class="rounded-2xl ${v ? 'bg-indigo-600/80 text-white' : 'bg-slate-800/70 text-transparent'} flex items-center justify-center text-xl font-black">${v || 0}</div>`).join('');
+    },
+    finishManual() {
+        const xp = StorageManager.addXP(Math.max(15, Math.round(this.score / 25)));
+        App.showResult({ icon: '🔢', title: '2048 Seansı Kaydedildi', subtitle: 'Stratejik sayı birleştirme puanın işlendi.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Skor', value: `${this.score}` }, { label: 'En Yüksek Taş', value: `${Math.max(...this.grid)}` }] });
+    }
+};
+
+/* --- 16. MINESWEEPER --- */
+const MinesGame = {
+    cells: [], flagMode: false, sec: 0, tid: null,
+    stop() { clearInterval(this.tid); this.tid = null; },
+    init() {
+        this.stop(); this.sec = 0; this.flagMode = false;
+        document.getElementById('btn-mines-flag').textContent = 'Mod: 🔍 Aç';
+        document.getElementById('mines-timer').textContent = '0';
+        document.getElementById('mines-left').textContent = '10';
+        this.cells = Array.from({ length: 64 }, () => ({ mine: false, open: false, flag: false, n: 0 }));
+        let placed = 0;
+        while (placed < 10) { const i = Math.floor(Math.random() * 64); if (!this.cells[i].mine) { this.cells[i].mine = true; placed++; } }
+        for (let i = 0; i < 64; i++) {
+            const r = Math.floor(i / 8), c = i % 8;
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                const nr = r + dr, nc = c + dc;
+                if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8 && this.cells[nr * 8 + nc].mine) this.cells[i].n++;
+            }
+        }
+        this.tid = setInterval(() => { this.sec++; document.getElementById('mines-timer').textContent = this.sec; }, 1000);
+        this.render();
+    },
+    toggleFlagMode() {
+        this.flagMode = !this.flagMode;
+        document.getElementById('btn-mines-flag').textContent = this.flagMode ? 'Mod: 🚩 Bayrak' : 'Mod: 🔍 Aç';
+    },
+    tap(i) {
+        const cell = this.cells[i];
+        if (cell.open) return;
+        if (this.flagMode) { cell.flag = !cell.flag; SoundFX.click(); return this.render(); }
+        if (cell.flag) return;
+        if (cell.mine) { this.stop(); SoundFX.wrong(); App.showToast('💥 Mayına bastın! Yeniden dene.'); return this.init(); }
+        this.flood(i); SoundFX.correct(); this.render();
+        if (this.cells.filter(x => !x.mine && !x.open).length === 0) {
+            this.stop(); StorageManager.data.records.minesWins++;
+            const xp = StorageManager.addXP(65);
+            App.showResult({ icon: '💣', title: 'Mayın Tarlası Temizlendi!', subtitle: 'Tümdengelim ve mantık zaferi.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Süre', value: `${this.sec}s` }, { label: 'Galibiyet', value: `${StorageManager.data.records.minesWins}` }] });
+        }
+    },
+    flood(i) {
+        const c = this.cells[i]; if (c.open || c.mine) return; c.open = true;
+        if (c.n === 0) {
+            const r = Math.floor(i / 8), col = i % 8;
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                const nr = r + dr, nc = col + dc;
+                if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) this.flood(nr * 8 + nc);
+            }
+        }
+    },
+    render() {
+        document.getElementById('mines-left').textContent = 10 - this.cells.filter(c => c.flag).length;
+        document.getElementById('mines-grid').innerHTML = this.cells.map((c, i) => `<button onclick="MinesGame.tap(${i})" class="rounded-lg font-black text-xs ${c.open ? 'bg-slate-800 text-cyan-300' : 'bg-slate-700 hover:bg-slate-600 text-amber-300'}">${c.open ? (c.n || '') : (c.flag ? '🚩' : '')}</button>`).join('');
+    }
+};
+
+/* --- 17. LASER FLOW --- */
+const LASER_LEVELS = [
+    { pairs: [['#ef4444', 0, 20], ['#3b82f6', 1, 21], ['#22c55e', 2, 22], ['#eab308', 4, 24]] },
+    { pairs: [['#ef4444', 0, 14], ['#3b82f6', 5, 24], ['#22c55e', 10, 22], ['#eab308', 15, 21]] },
+    { pairs: [['#ef4444', 0, 18], ['#3b82f6', 4, 16], ['#22c55e', 2, 22], ['#eab308', 20, 24]] }
+];
+const LaserGame = {
+    lvl: 0, paths: {}, activeColor: null,
+    init() { this.lvl = 0; this.loadLevel(); },
+    loadLevel() {
+        this.paths = {}; this.activeColor = null;
+        document.getElementById('laser-level-text').textContent = `Seviye ${this.lvl + 1} / ${LASER_LEVELS.length}`;
+        this.render();
+    },
+    tap(idx) {
+        const cfg = LASER_LEVELS[this.lvl];
+        const endpoint = cfg.pairs.find(p => p[1] === idx || p[2] === idx);
+        if (endpoint) { this.activeColor = endpoint[0]; this.paths[this.activeColor] = [idx]; SoundFX.click(); return this.render(); }
+        if (!this.activeColor) return;
+        const p = this.paths[this.activeColor];
+        const last = p[p.length - 1];
+        const diff = Math.abs(last - idx);
+        if (diff === 1 || diff === 5) {
+            Object.keys(this.paths).forEach(col => { if (col !== this.activeColor) this.paths[col] = this.paths[col].filter(x => x !== idx); });
+            if (!p.includes(idx)) p.push(idx);
+            const targetPair = cfg.pairs.find(x => x[0] === this.activeColor);
+            if (p.includes(targetPair[1]) && p.includes(targetPair[2])) { SoundFX.correct(); this.activeColor = null; }
+            this.render();
+            const solved = cfg.pairs.filter(pr => this.paths[pr[0]]?.includes(pr[1]) && this.paths[pr[0]]?.includes(pr[2])).length;
+            document.getElementById('laser-progress').textContent = `Bağlantı: ${solved}/${cfg.pairs.length}`;
+            if (solved === cfg.pairs.length) {
+                if (this.lvl < LASER_LEVELS.length - 1) { this.lvl++; setTimeout(() => this.loadLevel(), 450); }
+                else {
+                    StorageManager.data.records.laserMax = LASER_LEVELS.length;
+                    const xp = StorageManager.addXP(60);
+                    App.showResult({ icon: '🔌', title: 'Tüm Devreler Bağlandı!', subtitle: 'Lazer yolu bulmacası tamamlandı.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Seviye', value: '3/3' }] });
+                }
+            }
+        }
+    },
+    render() {
+        const cfg = LASER_LEVELS[this.lvl];
+        document.getElementById('laser-grid').innerHTML = Array.from({ length: 25 }, (_, i) => {
+            const ep = cfg.pairs.find(p => p[1] === i || p[2] === i);
+            const pathCol = Object.keys(this.paths).find(c => this.paths[c]?.includes(i));
+            const bg = pathCol || (ep ? ep[0] : '#1e293b');
+            return `<button onclick="LaserGame.tap(${i})" style="background:${bg}" class="rounded-xl border border-slate-700 flex items-center justify-center font-black text-white">${ep ? '●' : ''}</button>`;
+        }).join('');
+    }
+};
+
+/* --- 18. PAC-MAZE --- */
+const PacGame = {
+    tid: null, running: false, px: 1, py: 1, dir: { x: 1, y: 0 }, dots: new Set(), ghosts: [], score: 0,
+    prepare() { this.stop(); document.getElementById('pac-overlay').classList.remove('hidden'); },
+    stop() { clearInterval(this.tid); this.tid = null; this.running = false; },
+    setDir(x, y) { this.dir = { x, y }; },
+    start() {
+        this.stop(); document.getElementById('pac-overlay').classList.add('hidden');
+        this.px = 1; this.py = 1; this.dir = { x: 1, y: 0 }; this.score = 0; this.dots = new Set();
+        for (let y = 1; y < 10; y++) for (let x = 1; x < 10; x++) if (!(x % 2 === 0 && y % 2 === 0)) this.dots.add(`${x},${y}`);
+        this.ghosts = [{ x: 9, y: 9 }, { x: 9, y: 1 }];
+        this.running = true;
+        this.tid = setInterval(() => this.tick(), 230);
+    },
+    isWall(x, y) { return x <= 0 || x >= 10 || y <= 0 || y >= 10 || (x % 2 === 0 && y % 2 === 0); },
+    tick() {
+        if (!this.running) return;
+        if (!this.isWall(this.px + this.dir.x, this.py + this.dir.y)) { this.px += this.dir.x; this.py += this.dir.y; }
+        const k = `${this.px},${this.py}`;
+        if (this.dots.has(k)) { this.dots.delete(k); this.score += 15; SoundFX.click(); }
+        this.ghosts.forEach(g => {
+            const dirs = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }].filter(d => !this.isWall(g.x + d.x, g.y + d.y));
+            const pick = dirs[Math.floor(Math.random() * dirs.length)];
+            if (pick) { g.x += pick.x; g.y += pick.y; }
+        });
+        document.getElementById('pac-score').textContent = this.score;
+        document.getElementById('pac-dots').textContent = this.dots.size;
+        this.draw();
+        if (this.ghosts.some(g => g.x === this.px && g.y === this.py) || this.dots.size === 0) {
+            this.stop();
+            if (this.score > StorageManager.data.records.pacBest) StorageManager.data.records.pacBest = this.score;
+            const xp = StorageManager.addXP(Math.max(20, Math.round(this.score / 8)));
+            App.showResult({ icon: '👾', title: this.dots.size === 0 ? 'Labirent Temizlendi!' : 'Yakalandın!', subtitle: 'Siber Pac-Maze skoru kaydedildi.', xpEarned: xp, isNewRecord: true, stats: [{ label: 'Skor', value: `${this.score}` }, { label: 'Rekor', value: `${StorageManager.data.records.pacBest}` }] });
+        }
+    },
+    draw() {
+        const ctx = document.getElementById('pac-canvas').getContext('2d');
+        ctx.fillStyle = '#050811'; ctx.fillRect(0, 0, 330, 330);
+        for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) {
+            if (this.isWall(x, y)) { ctx.fillStyle = '#1e293b'; ctx.fillRect(x * 30 + 1, y * 30 + 1, 28, 28); }
+            else if (this.dots.has(`${x},${y}`)) { ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(x * 30 + 15, y * 30 + 15, 4, 0, Math.PI * 2); ctx.fill(); }
+        }
+        ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(this.px * 30 + 15, this.py * 30 + 15, 11, 0, Math.PI * 2); ctx.fill();
+        this.ghosts.forEach(g => { ctx.fillStyle = '#f43f5e'; ctx.fillRect(g.x * 30 + 5, g.y * 30 + 5, 20, 20); });
+    }
+};
+
+/* --- MULTIPLAYER DUEL ARENA --- */
+const DuelArena = {
+    tid: null, turn: 1, p1Score: 0, p2Score: 0, curScore: 0, ans: null,
+    stop() { clearInterval(this.tid); this.tid = null; },
+    generateRoom() { document.getElementById('duel-room-code').textContent = `ZA-${Math.floor(1000 + Math.random() * 9000)}`; },
+    shareRoomWhatsApp() {
+        const code = document.getElementById('duel-room-code').textContent;
+        const msg = `Zihin Atölyesi'nde sana meydan okuyorum! Oda Kodu: ${code}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+    },
+    startMatch() {
+        this.turn = 1; this.p1Score = 0; this.p2Score = 0;
+        document.getElementById('duel-stage').classList.remove('hidden');
+        this.startTurn();
+    },
+    startTurn() {
+        this.stop(); this.curScore = 0;
+        const name = document.getElementById(`duel-p${this.turn}-name`).value || `Oyuncu ${this.turn}`;
+        document.getElementById('duel-turn-badge').textContent = `Sıra: ${name}`;
+        document.getElementById('duel-live-score').textContent = '0';
+        this.nextQ();
+        const t0 = performance.now();
+        this.tid = setInterval(() => {
+            const left = Math.max(0, 25 - (performance.now() - t0) / 1000);
+            document.getElementById('duel-timer').textContent = Math.ceil(left);
+            if (left <= 0) {
+                this.stop();
+                if (this.turn === 1) { this.p1Score = this.curScore; this.turn = 2; App.showToast('Sıra 2. Oyuncuda!'); this.startTurn(); }
+                else {
+                    this.p2Score = this.curScore;
+                    document.getElementById('duel-stage').classList.add('hidden');
+                    const n1 = document.getElementById('duel-p1-name').value || 'Oyuncu 1';
+                    const n2 = document.getElementById('duel-p2-name').value || 'Oyuncu 2';
+                    const win = this.p1Score === this.p2Score ? 'Berabere!' : (this.p1Score > this.p2Score ? `${n1} Kazandı!` : `${n2} Kazandı!`);
+                    const xp = StorageManager.addXP(40);
+                    App.showResult({ icon: '⚔️', title: win, subtitle: '2 Kişilik Düello sonucu', xpEarned: xp, isNewRecord: false, stats: [{ label: n1, value: `${this.p1Score} puan` }, { label: n2, value: `${this.p2Score} puan` }] });
+                }
+            }
+        }, 100);
+    },
+    nextQ() {
+        const g = document.getElementById('duel-game-select').value;
+        const p = document.getElementById('duel-prompt'), c = document.getElementById('duel-controls');
+        if (g === 'stroop') {
+            const ink = STROOP_C[Math.floor(Math.random() * 4)], w = STROOP_C[Math.floor(Math.random() * 4)];
+            this.ans = ink.id; p.textContent = w.name; p.style.color = ink.hex;
+            c.innerHTML = STROOP_C.slice(0, 4).map(x => `<button onclick="DuelArena.pick('${x.id}')" class="py-3 rounded-xl bg-slate-800 font-extrabold text-xs">${x.name}</button>`).join('');
+        } else if (g === 'flanker') {
+            this.ans = Math.random() < 0.5 ? 'L' : 'R'; p.style.color = '#fff';
+            p.textContent = this.ans === 'L' ? '▶ ▶ ◀ ▶ ▶' : '◀ ◀ ▶ ◀ ◀';
+            c.innerHTML = `<button onclick="DuelArena.pick('L')" class="py-3.5 rounded-xl bg-slate-800 font-black">◀ SOL</button><button onclick="DuelArena.pick('R')" class="py-3.5 rounded-xl bg-slate-800 font-black">SAĞ ▶</button>`;
+        } else {
+            const a = Math.floor(Math.random() * 15) + 4, b = Math.floor(Math.random() * 12) + 3;
+            this.ans = a + b; p.style.color = '#fff'; p.textContent = `${a} + ${b}`;
+            const opts = [this.ans, this.ans + 2, this.ans - 1, this.ans + 4].sort(() => Math.random() - 0.5);
+            c.innerHTML = opts.map(v => `<button onclick="DuelArena.pick(${v})" class="py-3 rounded-xl bg-slate-800 font-black">${v}</button>`).join('');
+        }
+    },
+    pick(v) {
+        if (v === this.ans) { SoundFX.correct(); this.curScore++; document.getElementById('duel-live-score').textContent = this.curScore; }
+        else SoundFX.wrong();
+        this.nextQ();
+    }
+};
+
+window.addEventListener('DOMContentLoaded', () => App.init());
+</script>
+</body>
+</html>
