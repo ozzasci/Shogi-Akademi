@@ -2,14 +2,16 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <title>Shogi Akademi - Eğitim, Yapay Zeka & Canlı Arena</title>
     <meta name="theme-color" content="#d97706">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="manifest" href="manifest.json">
-    <link rel="icon" type="image/png" sizes="64x64" href="icons/icon-64.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" sizes="64x64" href="./icon-64.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
     <!-- Firebase App, Auth & Realtime Database SDKs -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -1178,6 +1180,7 @@
                 <button class="tab-btn" data-tab="sim" onclick="switchTab('sim')">🧠 Kanji Simülasyonu & Test</button>
 
                 <div class="menu-group-label">Hesap & Sistem</div>
+                <button class="tab-btn" id="pwaInstallMenuBtn" style="display:none; color:var(--accent);" onclick="triggerPWAInstall()">📲 Uygulamayı Cihaza Yükle</button>
                 <button class="tab-btn" data-tab="profile" onclick="switchTab('profile')">👤 Profil & İstatistik</button>
                 <button class="tab-btn" data-tab="links" onclick="switchTab('links')">🌐 Resmi Kaynaklar</button>
                 <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ Ayarlar & Tema</button>
@@ -3847,10 +3850,28 @@ function leaveArenaRoom() {
     updateStatus("Odadan ayrıldın.", "normal");
 }
 
-// Register PWA Service Worker
+// Register PWA Service Worker & Capture Install Prompt
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const btn = document.getElementById("pwaInstallMenuBtn");
+    if (btn) btn.style.display = "flex";
+});
+
+function triggerPWAInstall() {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(() => {
+        deferredInstallPrompt = null;
+        const btn = document.getElementById("pwaInstallMenuBtn");
+        if (btn) btn.style.display = "none";
+    });
+}
+
 if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
     });
 }
 
