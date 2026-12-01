@@ -1201,6 +1201,61 @@
         }
         .emote-btn:hover { border-color: var(--accent); }
 
+
+        /* COPYRIGHT FOOTER & WHATSAPP SUPPORT */
+        .app-footer {
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border-color);
+            padding: 12px 16px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-top: auto;
+        }
+
+        .footer-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .wa-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: #16a34a;
+            color: #ffffff;
+            border: none;
+            padding: 7px 13px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-decoration: none;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .wa-btn:hover {
+            background: #15803d;
+            transform: translateY(-1px);
+        }
+
+        .wa-card {
+            background: rgba(22, 163, 74, 0.12);
+            border: 1px solid rgba(22, 163, 74, 0.45);
+            border-radius: 10px;
+            padding: 12px;
+            margin-top: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast">
@@ -1241,6 +1296,7 @@
                 <button class="tab-btn" id="pwaInstallMenuBtn" style="display:none; color:var(--accent);" onclick="triggerPWAInstall()">📲 Uygulamayı Cihaza Yükle</button>
                 <button class="tab-btn" data-tab="profile" onclick="switchTab('profile')">👤 Profil & İstatistik</button>
                 <button class="tab-btn" data-tab="links" onclick="switchTab('links')">🌐 Resmi Kaynaklar</button>
+                <button class="tab-btn" data-tab="contact" onclick="switchTab('contact')">💬 Telif & İletişim</button>
                 <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ Ayarlar & Tema</button>
             </div>
         </div>
@@ -1520,6 +1576,37 @@
                 <div style="margin-top:12px; display:flex; justify-content:space-between; align-items:center;">
                     <span style="font-size:0.78rem; color:var(--text-muted);">Toplam Hamle Sayısı: <strong id="statMoves">0</strong></span>
                     <button class="btn btn-secondary" style="font-size:0.74rem; padding:4px 9px;" onclick="resetUserStats()">İstatistikleri Sıfırla</button>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- TAB CONTACT: COPYRIGHT & WHATSAPP SUPPORT -->
+        <div class="panel-section" id="tab-contact">
+            <div class="card">
+                <h2>©️ Telif Hakkı Bilgileri</h2>
+                <p style="font-size:0.83rem; line-height:1.55;">
+                    <strong>Shogi Akademi</strong> web ve mobil uygulaması (arayüz tasarımı, eğitim modülleri, yapay zeka motoru, ses sistemi ve canlı arena entegrasyonu) <strong>Oğuz Bulut</strong> tarafından geliştirilmiştir.<br>
+                    © 2026 Oğuz Bulut. Tüm hakları saklıdır. Uygulama kodlarının ve tasarımının izinsiz kopyalanması veya ticari amaçla dağıtılması telif haklarına tabidir. (Resmi Shogi kuralları referansı: FESA Laws of Shogi).
+                </p>
+            </div>
+
+            <div class="card">
+                <h2>💬 İletişim ve Destek Hattı</h2>
+                <p style="font-size:0.83rem; line-height:1.5;">
+                    Oyunla ilgili öneri, hata bildirimi, Firebase oda/kurulum desteği veya özel talepler için doğrudan WhatsApp üzerinden iletişime geçebilirsin:
+                </p>
+
+                <div class="wa-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                        <strong style="font-size:0.88rem; color:#4ade80;">📱 WhatsApp Destek: 0530 908 22 76</strong>
+                        <span style="font-size:0.75rem; color:var(--text-muted);">Hızlı Yanıt Hattı</span>
+                    </div>
+                    <p style="font-size:0.78rem; color:var(--text-muted);">Aşağıdaki butona tıklayarak hazır destek mesajıyla WhatsApp sohbetini hemen başlatabilirsin:</p>
+                    <a href="https://wa.me/905309082276?text=Merhaba%20O%C4%9Fuz%2C%20Shogi%20Akademi%20uygulamas%C4%B1%20i%C3%A7in%20destek%20almak%20istiyorum." target="_blank" rel="noopener noreferrer" class="wa-btn" style="justify-content:center; padding:9px 14px;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.297-1.391c1.469.797 3.109 1.219 4.734 1.219 5.516 0 9.969-4.453 9.969-9.969s-4.453-9.994-9.969-9.994zm5.828 14.125c-.25.703-1.438 1.344-1.984 1.422-.516.078-1.156.109-1.875-.109-.438-.141-.984-.328-1.688-.641-2.969-1.281-4.906-4.25-5.063-4.453-.141-.203-1.203-1.594-1.203-3.047s.766-2.156 1.031-2.453c.266-.297.578-.375.766-.375.188 0 .375 0 .531.016.172 0 .406-.063.641.484.234.563.797 1.953.859 2.094.078.141.125.297.031.484-.094.188-.141.297-.281.469-.141.172-.297.375-.422.5-.141.141-.281.297-.125.563.156.266.703 1.156 1.5 1.875 1.031.922 1.906 1.203 2.172 1.344.266.141.422.109.578-.063.156-.172.672-.781.859-1.047.188-.266.359-.219.609-.125.25.094 1.594.75 1.859.891.266.141.453.203.516.313.078.109.078.641-.172 1.344z"/></svg>
+                        <span>WhatsApp ile Destek Al (0530 908 22 76)</span>
+                    </a>
                 </div>
             </div>
         </div>
@@ -2383,6 +2470,7 @@ const TAB_TITLES = {
     sandbox: "⚔️ 2 Kişilik Tahta",
     profile: "👤 Profil & İstatistik",
     links: "🌐 Resmi Kaynaklar",
+    contact: "💬 Telif & İletişim",
     settings: "⚙️ Ayarlar & Tema"
 };
 
@@ -3261,7 +3349,7 @@ function hasAnyLegalMove(bState, player) {
 }
 
 function handleCellClick(r, c) {
-    if (["pieces", "sim", "profile", "links", "settings"].includes(currentTab)) return;
+    if (["pieces", "sim", "profile", "links", "contact", "settings"].includes(currentTab)) return;
     if (currentTab === "ai" && (aiThinking || turn !== "sente" || gameOver)) return;
     if (currentTab === "arena") {
         if (!arenaRoomCode || !arenaMySide || turn !== arenaMySide || gameOver || !arenaOpponentJoined) return;
@@ -3291,7 +3379,7 @@ function handleCellClick(r, c) {
 }
 
 function handleHandClick(owner, pieceType) {
-    if (["pieces", "sim", "profile", "links", "settings"].includes(currentTab)) return;
+    if (["pieces", "sim", "profile", "links", "contact", "settings"].includes(currentTab)) return;
     if (currentTab === "ai" && (aiThinking || turn !== "sente" || gameOver)) return;
     if (currentTab === "arena") {
         if (!arenaRoomCode || !arenaMySide || turn !== arenaMySide || gameOver || !arenaOpponentJoined) return;
@@ -4001,5 +4089,19 @@ window.addEventListener("DOMContentLoaded", () => {
     }
 });
 </script>
+
+<footer class="app-footer">
+    <div>
+        <strong>© 2026 Oğuz Bulut</strong> • Shogi Akademi • Tüm hakları saklıdır.
+    </div>
+    <div class="footer-actions">
+        <button class="btn btn-secondary" style="padding:5px 10px; font-size:0.76rem;" onclick="switchTab('contact')">©️ Telif & İletişim</button>
+        <a href="https://wa.me/905309082276?text=Merhaba%20O%C4%9Fuz%2C%20Shogi%20Akademi%20uygulamas%C4%B1%20i%C3%A7in%20destek%20almak%20istiyorum." target="_blank" rel="noopener noreferrer" class="wa-btn" style="padding:5px 11px; font-size:0.76rem;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.031 2c-5.516 0-9.969 4.453-9.969 9.969 0 1.766.469 3.484 1.344 5l-1.406 5.156 5.297-1.391c1.469.797 3.109 1.219 4.734 1.219 5.516 0 9.969-4.453 9.969-9.969s-4.453-9.994-9.969-9.994zm5.828 14.125c-.25.703-1.438 1.344-1.984 1.422-.516.078-1.156.109-1.875-.109-.438-.141-.984-.328-1.688-.641-2.969-1.281-4.906-4.25-5.063-4.453-.141-.203-1.203-1.594-1.203-3.047s.766-2.156 1.031-2.453c.266-.297.578-.375.766-.375.188 0 .375 0 .531.016.172 0 .406-.063.641.484.234.563.797 1.953.859 2.094.078.141.125.297.031.484-.094.188-.141.297-.281.469-.141.172-.297.375-.422.5-.141.141-.281.297-.125.563.156.266.703 1.156 1.5 1.875 1.031.922 1.906 1.203 2.172 1.344.266.141.422.109.578-.063.156-.172.672-.781.859-1.047.188-.266.359-.219.609-.125.25.094 1.594.75 1.859.891.266.141.453.203.516.313.078.109.078.641-.172 1.344z"/></svg>
+            <span>WhatsApp (0530 908 22 76)</span>
+        </a>
+    </div>
+</footer>
+
 </body>
 </html>
