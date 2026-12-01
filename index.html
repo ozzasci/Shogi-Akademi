@@ -2169,11 +2169,8 @@ function suggestBestMove() {
 
 function evaluatePosition(bState, hState) {
     let score = 0;
-    const flipBoard = (currentTab === "arena" && arenaMySide === "gote");
-    for (let ri = 0; ri < 9; ri++) {
-        for (let ci = 0; ci < 9; ci++) {
-            const r = flipBoard ? (8 - ri) : ri;
-            const c = flipBoard ? (8 - ci) : ci;
+    for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
             const p = bState[r][c];
             if (!p) continue;
             const def = PIECE_DEFS[p.type];
@@ -2648,7 +2645,7 @@ function renderQuizQuestion() {
         </div>
         <p style="font-size:0.86rem; font-weight:600;">Yukarıdaki Shogi taşı hangisidir?</p>
         <div class="quiz-options" id="quizOptions">
-            ${options.map(opt => `<button class="quiz-opt-btn" onclick="submitQuizAnswer(this, '${opt.replace(/'/g, "'")}')">${opt}</button>`).join("")}
+            ${options.map(opt => `<button class="quiz-opt-btn" data-opt="${opt.replace(/"/g, '&quot;')}" onclick="submitQuizAnswer(this, this.dataset.opt)">${opt}</button>`).join("")}
         </div>
         <div id="quizFeedback" style="font-size:0.81rem; text-align:center; min-height:20px;"></div>
     `;
@@ -3194,12 +3191,16 @@ function renderBoard() {
     boardEl.innerHTML = "";
     const showRomaji = document.getElementById("toggleRomaji").checked;
     const showZone = document.getElementById("toggleZone").checked;
+    const flipBoard = (currentTab === "arena" && arenaMySide === "gote");
 
-    for (let r = 0; r < 9; r++) {
-        for (let c = 0; c < 9; c++) {
+    for (let ri = 0; ri < 9; ri++) {
+        for (let ci = 0; ci < 9; ci++) {
+            const r = flipBoard ? (8 - ri) : ri;
+            const c = flipBoard ? (8 - ci) : ci;
             const cell = document.createElement("div");
             cell.className = "cell";
-            if (showZone && r <= 2) cell.classList.add("promo-zone-sente");
+            const isOpponentZone = flipBoard ? (r >= 6) : (r <= 2);
+            if (showZone && isOpponentZone) cell.classList.add("promo-zone-sente");
             if (selected && selected.type === "board" && selected.r === r && selected.c === c) {
                 cell.classList.add("selected");
             }
@@ -3239,8 +3240,22 @@ function renderBoard() {
 }
 
 function renderHands() {
-    ["sente", "gote"].forEach(owner => {
-        const container = document.getElementById("hand-" + owner);
+    const flipBoard = (currentTab === "arena" && arenaMySide === "gote");
+    const topOwner = flipBoard ? "sente" : "gote";
+    const botOwner = flipBoard ? "gote" : "sente";
+
+    const topTitle = document.querySelector("#komadai-gote .komadai-title");
+    const botTitle = document.querySelector("#komadai-sente .komadai-title");
+    if (topTitle) topTitle.textContent = flipBoard ? "☗ Sente (Rakip) Eli:" : "☖ Gote (Rakip) Eli:";
+    if (botTitle) botTitle.textContent = flipBoard ? "☖ Gote (Senin) Elin:" : "☗ Sente (Senin) Elin:";
+
+    const mapping = [
+        { owner: topOwner, containerId: "hand-gote" },
+        { owner: botOwner, containerId: "hand-sente" }
+    ];
+
+    mapping.forEach(({ owner, containerId }) => {
+        const container = document.getElementById(containerId);
         container.innerHTML = "";
         Object.keys(hands[owner]).forEach(pType => {
             const count = hands[owner][pType];
