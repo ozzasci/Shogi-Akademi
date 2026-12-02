@@ -1460,6 +1460,41 @@
         }
 
 
+
+        /* ==========================================
+           KOMADAI PROFILE AVATAR & SYMBOL-ONLY PIECES
+           ========================================== */
+        .komadai-avatar-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--accent);
+            color: #fff;
+            font-size: 0.78rem;
+            font-weight: 800;
+            overflow: hidden;
+            border: 1px solid var(--accent);
+            flex-shrink: 0;
+        }
+        .komadai-avatar-badge img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .komadai-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .hand-btn-symbol {
+            font-size: 1.05rem !important;
+            padding: 4px 10px !important;
+            line-height: 1.1;
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast" data-bg-style="fuji_sakura">
@@ -2113,6 +2148,7 @@ function loadUserProfile() {
     } catch (e) {}
     applyUserPreferencesToUI();
     updateProfileUI();
+    if (typeof renderHands === 'function') renderHands();
 }
 
 function saveUserProfile() {
@@ -4034,15 +4070,48 @@ function renderBoard() {
     renderHands();
 }
 
+function getPlayerAvatarBadgeHTML(isSelf, fallbackSymbol) {
+    if (!isSelf) {
+        return `<span class="komadai-avatar-badge" style="background:#44403c; border-color:var(--border-color);">${fallbackSymbol}</span>`;
+    }
+    const av = (typeof userProfile !== "undefined" && userProfile.avatarData) ? userProfile.avatarData : "";
+    if (av.startsWith("data:image")) {
+        return `<span class="komadai-avatar-badge"><img src="${av}" alt="Profil"></span>`;
+    }
+    if (av) {
+        return `<span class="komadai-avatar-badge">${escapeChatHtml(av)}</span>`;
+    }
+    const initChar = (typeof userProfile !== "undefined" && userProfile.username)
+        ? escapeChatHtml(userProfile.username.charAt(0).toUpperCase())
+        : fallbackSymbol;
+    return `<span class="komadai-avatar-badge">${initChar}</span>`;
+}
+
 function renderHands() {
     const flipBoard = (currentTab === "arena" && arenaMySide === "gote");
     const topOwner = flipBoard ? "sente" : "gote";
     const botOwner = flipBoard ? "gote" : "sente";
 
+    const topIsSelf = (currentTab === "arena") ? (arenaMySide === topOwner) : (topOwner === "sente");
+    const botIsSelf = (currentTab === "arena") ? (arenaMySide === botOwner) : (botOwner === "sente");
+
     const topTitle = document.querySelector("#komadai-gote .komadai-title");
     const botTitle = document.querySelector("#komadai-sente .komadai-title");
-    if (topTitle) topTitle.textContent = flipBoard ? "☗ Sente (Rakip) Eli:" : "☖ Gote (Rakip) Eli:";
-    if (botTitle) botTitle.textContent = flipBoard ? "☖ Gote (Senin) Elin:" : "☗ Sente (Senin) Elin:";
+
+    if (topTitle) {
+        const badge = getPlayerAvatarBadgeHTML(topIsSelf, "☖");
+        const label = topIsSelf
+            ? `${escapeChatHtml((typeof userProfile !== "undefined" && userProfile.username) ? userProfile.username : "Sente")} (${topOwner === "sente" ? "☗" : "☖"}):`
+            : `☖ Gote (Rakip):`;
+        topTitle.innerHTML = `${badge}<span>${label}</span>`;
+    }
+    if (botTitle) {
+        const badge = getPlayerAvatarBadgeHTML(botIsSelf, "☗");
+        const label = botIsSelf
+            ? `${escapeChatHtml((typeof userProfile !== "undefined" && userProfile.username) ? userProfile.username : "Sente")} (${botOwner === "sente" ? "☗" : "☖"}):`
+            : `☗ Sente (Rakip):`;
+        botTitle.innerHTML = `${badge}<span>${label}</span>`;
+    }
 
     const mapping = [
         { owner: topOwner, containerId: "hand-gote" },
@@ -4056,12 +4125,13 @@ function renderHands() {
             const count = hands[owner][pType];
             if (count > 0) {
                 const btn = document.createElement("button");
-                btn.className = "hand-btn";
+                btn.className = "hand-btn hand-btn-symbol";
                 if (selected && selected.type === "hand" && selected.owner === owner && selected.pieceType === pType) {
                     btn.classList.add("selected");
                 }
                 const def = PIECE_DEFS[pType];
-                btn.innerHTML = `<span>${def.kanji} ${def.name}</span><span class="hand-count">${count}</span>`;
+                btn.title = def.name;
+                btn.innerHTML = `<span>${def.kanji}</span><span class="hand-count">${count}</span>`;
                 btn.onclick = () => handleHandClick(owner, pType);
                 container.appendChild(btn);
             }
