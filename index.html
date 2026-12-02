@@ -1595,6 +1595,86 @@
             margin: 8px 0;
         }
 
+
+        /* ==========================================
+           V21: BOARD COORDINATES & SIDE KOMADAI LAYOUT
+           ========================================== */
+        .board-coords-top {
+            display: none;
+            grid-template-columns: repeat(9, 1fr);
+            width: 100%;
+            text-align: center;
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: var(--text-muted);
+            padding: 0 6px 2px 6px;
+            user-select: none;
+        }
+        .board-coords-right {
+            display: none;
+            flex-direction: column;
+            justify-content: space-around;
+            align-items: center;
+            font-size: 0.72rem;
+            font-weight: 800;
+            color: var(--text-muted);
+            padding: 6px 2px 6px 4px;
+            user-select: none;
+        }
+        .board-inner-row {
+            display: flex;
+            align-items: stretch;
+            width: 100%;
+            flex: 1;
+        }
+        .board-inner-row .shogi-board {
+            flex: 1;
+            height: auto;
+        }
+
+        body[data-show-coords="true"] .board-coords-top {
+            display: grid;
+        }
+        body[data-show-coords="true"] .board-coords-right {
+            display: flex;
+        }
+
+        /* Side Komadai (Left & Right of Board) */
+        body[data-side-komadai="true"] .game-area {
+            max-width: 650px;
+        }
+        .board-stage-row {
+            display: flex;
+            align-items: stretch;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+        }
+        body[data-side-komadai="true"] .board-stage-row .board-wrapper {
+            flex: 1;
+            min-width: 0;
+        }
+        body[data-side-komadai="true"] .komadai.side-mode {
+            flex-direction: column;
+            width: 72px;
+            min-height: auto;
+            padding: 8px 5px;
+            justify-content: flex-start;
+            align-items: center;
+            gap: 8px;
+        }
+        body[data-side-komadai="true"] .komadai.side-mode .komadai-title {
+            writing-mode: vertical-rl;
+            text-orientation: mixed;
+            font-size: 0.72rem;
+        }
+        body[data-side-komadai="true"] .komadai.side-mode .hand-pieces {
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 6px;
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast" data-bg-style="fuji_sakura">
@@ -1649,13 +1729,24 @@
 <main>
     <!-- LEFT: 9x9 INTERACTIVE BOARD -->
     <div class="game-area">
-        <div class="komadai" id="komadai-gote">
-            <span class="komadai-title">☖ Gote (Rakip) Eli:</span>
-            <div class="hand-pieces" id="hand-gote"></div>
-        </div>
+        <div class="board-stage-row" id="boardStageRow">
+            <div class="komadai" id="komadai-gote">
+                <span class="komadai-title">☖ Gote (Rakip) Eli:</span>
+                <div class="hand-pieces" id="hand-gote"></div>
+            </div>
 
-        <div class="board-wrapper">
-            <div class="shogi-board" id="board"></div>
+            <div class="board-wrapper" style="display:flex; flex-direction:column;">
+                <div class="board-coords-top" id="boardCoordsTop"></div>
+                <div class="board-inner-row">
+                    <div class="shogi-board" id="board"></div>
+                    <div class="board-coords-right" id="boardCoordsRight"></div>
+                </div>
+            </div>
+
+            <div class="komadai" id="komadai-sente">
+                <span class="komadai-title">☗ Sente (Senin) Elin:</span>
+                <div class="hand-pieces" id="hand-sente"></div>
+            </div>
         </div>
 
         <div class="camera-control-bar" id="cameraControlBar">
@@ -1665,11 +1756,6 @@
             <button class="cam-btn" id="camPreset-left" onclick="setCameraPreset('left')">↖️ Sol Çapraz</button>
             <button class="cam-btn" id="camPreset-right" onclick="setCameraPreset('right')">↗️ Sağ Çapraz</button>
             <button class="cam-btn" id="camPreset-top" onclick="setCameraPreset('top')">🦅 Kuş Bakışı</button>
-        </div>
-
-        <div class="komadai" id="komadai-sente">
-            <span class="komadai-title">☗ Sente (Senin) Elin:</span>
-            <div class="hand-pieces" id="hand-sente"></div>
         </div>
 
         <div class="clock-bar" id="gameClockBar">
@@ -2261,6 +2347,16 @@
                     <span>Terfi Bölgesini (Son 3 Sıra) Gölgelendir</span>
                     <input type="checkbox" id="toggleZone" checked onchange="renderBoard(); savePreferences();" style="width:17px; height:17px; accent-color:var(--accent);">
                 </div>
+
+                <div class="setting-row">
+                    <span>Sütun Sayıları (9–1) ve Satır Harfleri (A–I)</span>
+                    <input type="checkbox" id="toggleCoords" onchange="applyBoardLayoutOptions(); savePreferences();" style="width:17px; height:17px; accent-color:var(--accent);">
+                </div>
+
+                <div class="setting-row">
+                    <span>Yenilen Taşları Tahtanın Sağına ve Soluna Diz</span>
+                    <input type="checkbox" id="toggleSideKomadai" onchange="applyBoardLayoutOptions(); savePreferences();" style="width:17px; height:17px; accent-color:var(--accent);">
+                </div>
             </div>
         </div>
 
@@ -2315,7 +2411,9 @@ const DEFAULT_USER = {
         moveSpeech: false,
         hints: true,
         romaji: true,
-        zone: true
+        zone: true,
+        showCoords: false,
+        sideKomadai: false
     }
 };
 
@@ -2893,6 +2991,62 @@ function toggleBoard3DFromMenu() {
     updateStatus(!current ? "🧊 3D Tahta ve Taş görünümü aktif edildi." : "📐 2D Klasik görünüm aktif edildi.", "normal");
 }
 
+
+const ROW_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I"];
+
+function renderBoardCoordinates(flipBoard = false) {
+    const topEl = document.getElementById("boardCoordsTop");
+    const rightEl = document.getElementById("boardCoordsRight");
+    if (!topEl || !rightEl) return;
+
+    const cols = flipBoard
+        ? ["1", "2", "3", "4", "5", "6", "7", "8", "9"]
+        : ["9", "8", "7", "6", "5", "4", "3", "2", "1"];
+    const rows = flipBoard
+        ? [...ROW_LETTERS].reverse()
+        : ROW_LETTERS;
+
+    topEl.innerHTML = cols.map(c => `<span>${c}</span>`).join("");
+    rightEl.innerHTML = rows.map(r => `<span>${r}</span>`).join("");
+}
+
+function applyBoardLayoutOptions() {
+    const coordsEl = document.getElementById("toggleCoords");
+    const sideEl = document.getElementById("toggleSideKomadai");
+    const showCoords = coordsEl ? coordsEl.checked : false;
+    const sideKomadai = sideEl ? sideEl.checked : false;
+
+    if (typeof userProfile !== "undefined" && userProfile.prefs) {
+        userProfile.prefs.showCoords = showCoords;
+        userProfile.prefs.sideKomadai = sideKomadai;
+    }
+
+    document.body.setAttribute("data-show-coords", showCoords ? "true" : "false");
+    document.body.setAttribute("data-side-komadai", sideKomadai ? "true" : "false");
+
+    const stageRow = document.getElementById("boardStageRow");
+    const goteBox = document.getElementById("komadai-gote");
+    const senteBox = document.getElementById("komadai-sente");
+    const boardWrap = stageRow ? stageRow.querySelector(".board-wrapper") : null;
+
+    if (stageRow && goteBox && senteBox && boardWrap) {
+        if (sideKomadai) {
+            goteBox.classList.add("side-mode");
+            senteBox.classList.add("side-mode");
+            if (stageRow.children[0] !== goteBox) stageRow.insertBefore(goteBox, boardWrap);
+            if (stageRow.children[2] !== senteBox) stageRow.appendChild(senteBox);
+        } else {
+            goteBox.classList.remove("side-mode");
+            senteBox.classList.remove("side-mode");
+            if (stageRow.children[0] !== goteBox) stageRow.insertBefore(goteBox, boardWrap);
+            if (stageRow.children[2] !== senteBox) stageRow.appendChild(senteBox);
+        }
+    }
+
+    const flipBoard = (typeof currentTab !== "undefined" && currentTab === "arena" && typeof arenaMySide !== "undefined" && arenaMySide === "gote");
+    renderBoardCoordinates(flipBoard);
+}
+
 function savePreferences() {
     userProfile.prefs.sound = document.getElementById("toggleSound").checked;
     userProfile.prefs.speechLang = document.getElementById("selectSpeechLang").value;
@@ -2900,6 +3054,10 @@ function savePreferences() {
     userProfile.prefs.hints = document.getElementById("toggleHints").checked;
     userProfile.prefs.romaji = document.getElementById("toggleRomaji").checked;
     userProfile.prefs.zone = document.getElementById("toggleZone").checked;
+    const cEl = document.getElementById("toggleCoords");
+    const sEl = document.getElementById("toggleSideKomadai");
+    if (cEl) userProfile.prefs.showCoords = cEl.checked;
+    if (sEl) userProfile.prefs.sideKomadai = sEl.checked;
     saveUserProfile();
 }
 
@@ -2954,6 +3112,11 @@ function applyUserPreferencesToUI() {
     document.getElementById("toggleHints").checked = p.hints;
     document.getElementById("toggleRomaji").checked = p.romaji;
     document.getElementById("toggleZone").checked = p.zone;
+    const cEl = document.getElementById("toggleCoords");
+    const sEl = document.getElementById("toggleSideKomadai");
+    if (cEl) cEl.checked = !!p.showCoords;
+    if (sEl) sEl.checked = !!p.sideKomadai;
+    if (typeof applyBoardLayoutOptions === 'function') applyBoardLayoutOptions();
 }
 
 function onSpeechLangChange() {
@@ -4621,6 +4784,7 @@ function renderBoard() {
     }
 
     renderHands();
+    if (typeof renderBoardCoordinates === 'function') renderBoardCoordinates(flipBoard);
 }
 
 function getPlayerAvatarBadgeHTML(isSelf, fallbackSymbol) {
