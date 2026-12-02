@@ -1376,9 +1376,71 @@
             box-shadow: 0 4px 0 var(--border-color), 0 8px 16px rgba(0, 0, 0, 0.35);
         }
 
+
+        /* ==========================================
+           JAPANESE CULTURE BACKGROUND SYSTEM
+           ========================================== */
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background-image: var(--bg-photo, none);
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            opacity: var(--bg-photo-opacity, 0);
+            filter: blur(var(--bg-photo-blur, 0px)) saturate(var(--bg-photo-sat, 1));
+            pointer-events: none;
+            z-index: -1;
+            transition: opacity 0.3s ease, background-image 0.3s ease;
+        }
+
+        body[data-bg-style="fuji_sakura"] {
+            --bg-photo: url("./bg-fuji-sakura.jpg");
+            --bg-photo-opacity: 0.34;
+            --bg-photo-blur: 1.5px;
+            --bg-photo-sat: 1.05;
+        }
+
+        body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .card,
+        body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .side-panel,
+        body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .komadai,
+        body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .status-banner,
+        body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) header,
+        body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .app-footer {
+            background-color: rgba(28, 25, 23, 0.84);
+            backdrop-filter: blur(4px);
+        }
+
+        body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .card,
+        body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .side-panel,
+        body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .komadai,
+        body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .status-banner,
+        body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] header,
+        body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .app-footer {
+            background-color: rgba(247, 242, 231, 0.88);
+            backdrop-filter: blur(4px);
+        }
+
+        body[data-bg-style="custom"] {
+            --bg-photo-opacity: 0.34;
+            --bg-photo-blur: 1.5px;
+            --bg-photo-sat: 1.05;
+        }
+
+        body[data-bg-style="custom"] .card,
+        body[data-bg-style="custom"] .side-panel,
+        body[data-bg-style="custom"] .komadai,
+        body[data-bg-style="custom"] .status-banner,
+        body[data-bg-style="custom"] header,
+        body[data-bg-style="custom"] .app-footer {
+            background-color: rgba(28, 25, 23, 0.84);
+            backdrop-filter: blur(4px);
+        }
+
     </style>
 </head>
-<body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast">
+<body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast" data-bg-style="fuji_sakura">
 
 <header>
     <div class="brand">
@@ -1850,6 +1912,26 @@
             </div>
 
             <div class="card">
+                <h2>🏯 Japon Kültürü Arka Plan Görseli</h2>
+                <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:8px;">Uygulama arka planında Fuji Dağı & Sakura manzarasını seçebilir, düz renge dönebilir veya cihazından kendi görselini yükleyebilirsin:</p>
+                <div class="theme-grid">
+                    <button class="theme-swatch-btn active" id="bgStyle-fuji_sakura" onclick="setBackgroundStyle('fuji_sakura')">
+                        <span class="swatch-dot" style="background:linear-gradient(135deg, #f9a8d4, #60a5fa);"></span> 🌸 Fuji & Sakura Manzara
+                    </button>
+                    <button class="theme-swatch-btn" id="bgStyle-none" onclick="setBackgroundStyle('none')">
+                        <span class="swatch-dot" style="background:var(--bg-dark);"></span> ⬛ Düz Tema Arka Planı
+                    </button>
+                </div>
+                <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:0.76rem; color:var(--text-muted);">Kendi resmini ekle:</span>
+                    <label class="btn" style="padding:5px 10px; font-size:0.75rem; cursor:pointer;">
+                        🖼️ Görsel Yükle
+                        <input type="file" id="customBgFileInput" accept="image/*" style="display:none;" onchange="handleCustomBgUpload(event)">
+                    </label>
+                </div>
+            </div>
+
+            <div class="card">
                 <h2>🪵 Shogi Tahtası Teması</h2>
                 <div class="theme-grid">
                     <button class="theme-swatch-btn active" id="boardTheme-kaya" onclick="setBoardTheme('kaya')">
@@ -1986,6 +2068,8 @@ const DEFAULT_USER = {
         boardTheme: "kaya",
         pieceTheme: "contrast",
         board3D: false,
+        bgStyle: "fuji_sakura",
+        customBgData: "",
         sound: true,
         speechLang: "tr-TR",
         moveSpeech: false,
@@ -2163,6 +2247,48 @@ function setPieceTheme(pieceThemeName) {
     saveUserProfile();
 }
 
+
+function setBackgroundStyle(styleName) {
+    SoundEngine.playSelect();
+    const chosen = styleName || "fuji_sakura";
+    document.body.setAttribute("data-bg-style", chosen);
+    if (chosen === "custom" && userProfile.prefs.customBgData) {
+        document.body.style.setProperty("--bg-photo", `url("${userProfile.prefs.customBgData}")`);
+    } else if (chosen !== "custom") {
+        document.body.style.removeProperty("--bg-photo");
+    }
+    userProfile.prefs.bgStyle = chosen;
+    document.querySelectorAll("[id^='bgStyle-']").forEach(btn => btn.classList.remove("active"));
+    const activeBtn = document.getElementById("bgStyle-" + chosen);
+    if (activeBtn) activeBtn.classList.add("active");
+    saveUserProfile();
+}
+
+function handleCustomBgUpload(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+            const canvas = document.createElement("canvas");
+            const maxW = 1280;
+            const scale = img.width > maxW ? (maxW / img.width) : 1;
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+            userProfile.prefs.customBgData = dataUrl;
+            document.body.style.setProperty("--bg-photo", `url("${dataUrl}")`);
+            setBackgroundStyle("custom");
+            updateStatus("✅ Özel arka plan resmi uygulandı!", "success");
+        };
+        img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
 function setBoard3DMode(enabled) {
     SoundEngine.playSelect();
     const is3D = !!enabled;
@@ -2204,6 +2330,17 @@ function applyUserPreferencesToUI() {
     document.body.setAttribute("data-app-theme", p.appTheme);
     document.body.setAttribute("data-board-theme", p.boardTheme);
     document.body.setAttribute("data-piece-theme", p.pieceTheme || "contrast");
+    const bgStyle = p.bgStyle || "fuji_sakura";
+    document.body.setAttribute("data-bg-style", bgStyle);
+    if (bgStyle === "custom" && p.customBgData) {
+        document.body.style.setProperty("--bg-photo", `url("${p.customBgData}")`);
+    } else {
+        document.body.style.removeProperty("--bg-photo");
+    }
+    document.querySelectorAll("[id^='bgStyle-']").forEach(btn => btn.classList.remove("active"));
+    const bgBtn = document.getElementById("bgStyle-" + bgStyle);
+    if (bgBtn) bgBtn.classList.add("active");
+
     const is3D = !!p.board3D;
     document.body.setAttribute("data-board-3d", is3D ? "true" : "false");
     const btn2d = document.getElementById("viewMode-2d");

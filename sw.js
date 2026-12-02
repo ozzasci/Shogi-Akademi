@@ -1,8 +1,9 @@
-const CACHE_NAME = 'shogi-akademi-v15';
+const CACHE_NAME = 'shogi-akademi-v16';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './bg-fuji-sakura.jpg',
   './icon-64.png',
   './apple-touch-icon.png',
   './icon-192.png',
