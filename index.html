@@ -378,7 +378,18 @@
             align-items: center;
             gap: 8px;
             width: 100%;
-            max-width: 470px;
+            max-width: 560px;
+        }
+        .board-stage-row {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+        }
+        .board-stage-row .board-wrapper {
+            width: 100%;
+            max-width: 560px;
         }
 
         .komadai {
@@ -3148,11 +3159,15 @@ function applyBoardLayoutOptions() {
 
     if (stageRow && goteBox && senteBox && boardWrap) {
         if (sideKomadai) {
+            stageRow.style.flexDirection = "row";
+            stageRow.style.alignItems = "stretch";
             goteBox.classList.add("side-mode");
             senteBox.classList.add("side-mode");
             if (stageRow.children[0] !== goteBox) stageRow.insertBefore(goteBox, boardWrap);
             if (stageRow.children[2] !== senteBox) stageRow.appendChild(senteBox);
         } else {
+            stageRow.style.flexDirection = "column";
+            stageRow.style.alignItems = "center";
             goteBox.classList.remove("side-mode");
             senteBox.classList.remove("side-mode");
             if (stageRow.children[0] !== goteBox) stageRow.insertBefore(goteBox, boardWrap);
