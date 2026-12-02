@@ -1811,6 +1811,34 @@
             display: none !important;
         }
 
+
+        /* ==========================================
+           V26: CLASSIC CHESS PIECE STYLE FOR SHOGI
+           ========================================== */
+        body[data-piece-style="chess"] .koma {
+            clip-path: none !important;
+            border-radius: 50% !important;
+            width: 84% !important;
+            height: 84% !important;
+            border: 2px solid var(--wood-border);
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.48);
+        }
+        body[data-board-3d="true"][data-piece-style="chess"] .koma {
+            box-shadow:
+                0 4px 0 #8c5828,
+                0 7px 0 #5c3a18,
+                0 12px 14px rgba(0, 0, 0, 0.58) !important;
+        }
+        body[data-piece-style="chess"] .koma-kanji {
+            font-size: clamp(1.05rem, 3.8vw, 1.45rem);
+            line-height: 1;
+            margin-top: 0;
+        }
+        body[data-piece-style="chess"] .koma.promoted {
+            outline: 2px solid var(--promo-red);
+            box-shadow: 0 0 10px rgba(220, 38, 38, 0.55);
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast" data-bg-style="fuji_sakura">
@@ -2432,6 +2460,9 @@
                     <button class="theme-swatch-btn" id="pieceStyle-european" onclick="setPieceStyle('european')">
                         <span class="swatch-dot" style="background:#2563eb;"></span> 🌍 Avrupa Kodları (K / R / B / P)
                     </button>
+                    <button class="theme-swatch-btn" id="pieceStyle-chess" onclick="setPieceStyle('chess')" style="grid-column: span 2;">
+                        <span class="swatch-dot" style="background:linear-gradient(135deg, #f8fafc, #334155);"></span> ♟️ Satranç Taşı Görünümü (♔ / ♖ / ♗ / Özel Shogi Taşları)
+                    </button>
                 </div>
             </div>
 
@@ -3027,28 +3058,48 @@ const EURO_PIECE_CODES = {
     P: { base: "P",  promo: "+P", label: "Tokin" }
 };
 
+// Satranç taşlarına benzetilmiş simgeler (özel Shogi taşları en yakın satranç/strateji simgeleriyle eşleştirildi)
+const CHESS_PIECE_GLYPHS = {
+    K: { base: "♔", promo: "♔", label: "Şah" },
+    R: { base: "♖", promo: "♕", label: "Ejderha" },
+    B: { base: "♗", promo: "♛", label: "At-Fil" },
+    G: { base: "♛", promo: "♛", label: "Altın" },
+    S: { base: "♝", promo: "♛", label: "Gümüş+" },
+    N: { base: "♘", promo: "♛", label: "At+" },
+    L: { base: "♜", promo: "♛", label: "Mızrak+" },
+    P: { base: "♙", promo: "♛", label: "Tokin" }
+};
+
 function getDisplayPieceLabel(piece) {
     const def = PIECE_DEFS[piece.type];
-    const isEuro = (typeof userProfile !== "undefined" && userProfile.prefs && userProfile.prefs.pieceStyle === "european")
-        || document.body.getAttribute("data-piece-style") === "european";
+    const activeStyle = (typeof userProfile !== "undefined" && userProfile.prefs && userProfile.prefs.pieceStyle)
+        || document.body.getAttribute("data-piece-style")
+        || "japanese";
 
-    if (!isEuro) {
-        const kanji = piece.promoted
-            ? def.promoKanji
-            : (piece.type === "K" && piece.owner === "sente" ? def.kanjiSente : def.kanji);
-        const subLabel = piece.promoted ? def.promoName.split(" ")[0] : def.name;
-        return { main: kanji, sub: subLabel };
+    if (activeStyle === "chess") {
+        const ch = CHESS_PIECE_GLYPHS[piece.type] || { base: "♙", promo: "♛", label: def.name };
+        const main = piece.promoted ? ch.promo : ch.base;
+        const sub = piece.promoted ? ch.label : def.name.split(" ")[0];
+        return { main, sub };
     }
 
-    const eu = EURO_PIECE_CODES[piece.type] || { base: piece.type, promo: "+" + piece.type, label: def.name };
-    const main = piece.promoted ? eu.promo : eu.base;
-    const sub = piece.promoted ? eu.label : def.name.split(" ")[0];
-    return { main, sub };
+    if (activeStyle === "european") {
+        const eu = EURO_PIECE_CODES[piece.type] || { base: piece.type, promo: "+" + piece.type, label: def.name };
+        const main = piece.promoted ? eu.promo : eu.base;
+        const sub = piece.promoted ? eu.label : def.name.split(" ")[0];
+        return { main, sub };
+    }
+
+    const kanji = piece.promoted
+        ? def.promoKanji
+        : (piece.type === "K" && piece.owner === "sente" ? def.kanjiSente : def.kanji);
+    const subLabel = piece.promoted ? def.promoName.split(" ")[0] : def.name;
+    return { main: kanji, sub: subLabel };
 }
 
 function setPieceStyle(styleName) {
     SoundEngine.playSelect();
-    const chosen = styleName === "european" ? "european" : "japanese";
+    const chosen = (styleName === "european" || styleName === "chess") ? styleName : "japanese";
     document.body.setAttribute("data-piece-style", chosen);
     if (typeof userProfile !== "undefined" && userProfile.prefs) {
         userProfile.prefs.pieceStyle = chosen;
