@@ -1538,6 +1538,63 @@
             color: #fff;
         }
 
+
+        /* ==========================================
+           V20: CLOCK, TSUME, KAKOI & BADGES
+           ========================================== */
+        .clock-bar {
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-family: monospace;
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+        .clock-bar.active {
+            display: flex;
+        }
+        .clock-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 4px 9px;
+            border-radius: 6px;
+            color: var(--text-main);
+        }
+        .clock-box.low-time {
+            border-color: #ef4444;
+            color: #fca5a5;
+        }
+        .badges-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 7px;
+            margin-top: 8px;
+        }
+        .badge-item {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 7px;
+            padding: 7px 9px;
+            font-size: 0.76rem;
+            opacity: 0.55;
+        }
+        .badge-item.unlocked {
+            opacity: 1;
+            border-color: var(--accent);
+        }
+        .kakoi-btn-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin: 8px 0;
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast" data-bg-style="fuji_sakura">
@@ -1571,6 +1628,8 @@
 
                 <div class="menu-group-label">Eğitim & Test</div>
                 <button class="tab-btn" data-tab="academy" onclick="switchTab('academy')">🎓 Adım Adım Dersler</button>
+                <button class="tab-btn" data-tab="tsume" onclick="switchTab('tsume')">🧩 Günlük Tsume (Mat)</button>
+                <button class="tab-btn" data-tab="kakoi" onclick="switchTab('kakoi')">🏯 Açılış Kaleleri (Kakoi)</button>
                 <button class="tab-btn" data-tab="pieces" onclick="switchTab('pieces')">🔍 Taş Ansiklopedisi</button>
                 <button class="tab-btn" data-tab="sim" onclick="switchTab('sim')">🧠 Kanji Simülasyonu & Test</button>
 
@@ -1611,6 +1670,12 @@
         <div class="komadai" id="komadai-sente">
             <span class="komadai-title">☗ Sente (Senin) Elin:</span>
             <div class="hand-pieces" id="hand-sente"></div>
+        </div>
+
+        <div class="clock-bar" id="gameClockBar">
+            <div class="clock-box" id="clockGoteBox">☖ <span id="clockGoteTime">05:00</span> <span id="clockGoteByo"></span></div>
+            <span style="font-size:0.7rem; color:var(--text-muted); font-family:sans-serif;">⏱️ SAAT</span>
+            <div class="clock-box" id="clockSenteBox">☗ <span id="clockSenteTime">05:00</span> <span id="clockSenteByo"></span></div>
         </div>
 
         <div class="status-banner" id="statusBanner">
@@ -1731,11 +1796,58 @@
             </div>
 
             <div class="card">
-                <h2>Hamle Kaydı (Notasyon)</h2>
+                <h2>
+                    <span>Hamle Kaydı (Notasyon)</span>
+                    <span style="display:flex; gap:5px;">
+                        <button class="btn btn-secondary" style="padding:3px 8px; font-size:0.72rem;" onclick="copyGameKIF()">📋 KIF Kopyala</button>
+                        <button class="btn btn-secondary" style="padding:3px 8px; font-size:0.72rem;" onclick="downloadGameKIF()">💾 .KIF İndir</button>
+                    </span>
+                </h2>
                 <div class="move-log" id="aiMoveLog">Oyun başladı. Sente (☗) hamle yapar.</div>
+            </div>
+
+            <div class="card">
+                <h2>⏱️ Turnuva Saati & Byōyomi</h2>
+                <div class="ai-options" style="margin:6px 0 0 0;">
+                    <button class="diff-btn active" id="clkPreset-off" onclick="setClockPreset('off')">♾️ Süresiz</button>
+                    <button class="diff-btn" id="clkPreset-rapid5" onclick="setClockPreset('rapid5')">⚡ 5dk + 20sn</button>
+                    <button class="diff-btn" id="clkPreset-std10" onclick="setClockPreset('std10')">🏆 10dk + 30sn</button>
+                </div>
             </div>
         </div>
         
+
+        <!-- TAB TSUME: DAILY TSUME SHOGI PUZZLES -->
+        <div class="panel-section" id="tab-tsume">
+            <div class="card">
+                <span class="rule-badge" id="tsumeBadge">Mat Bulmacası 1 / 3</span>
+                <h2 id="tsumeTitle">🧩 Tsume Shogi (1 Hamlede Mat)</h2>
+                <p id="tsumeDesc" style="font-size:0.83rem; margin-bottom:8px;"></p>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button class="btn" onclick="prevTsumePuzzle()">← Önceki</button>
+                    <button class="btn btn-secondary" onclick="loadTsumePuzzle(currentTsumeIdx)">↻ Sıfırla</button>
+                    <button class="btn btn-secondary" onclick="showTsumeHint()">💡 İpucu</button>
+                    <button class="btn" onclick="nextTsumePuzzle()">Sonraki →</button>
+                </div>
+                <div id="tsumeFeedback" style="margin-top:8px; font-size:0.8rem; color:var(--text-muted);"></div>
+            </div>
+        </div>
+
+        <!-- TAB KAKOI: DEFENSIVE CASTLES GUIDE -->
+        <div class="panel-section" id="tab-kakoi">
+            <div class="card">
+                <span class="rule-badge">STRATEJİ & SAVUNMA DİZİLİMLERİ</span>
+                <h2>🏯 Açılış Kaleleri (Kakoi) Rehberi</h2>
+                <p style="font-size:0.82rem; margin-bottom:6px;">Şahını rakip saldırılarından korumak için klasik savunma kalelerini tahtada incele:</p>
+                <div class="kakoi-btn-row">
+                    <button class="diff-btn active" id="kakoiBtn-mino" onclick="loadKakoiDemo('mino')">🛡️ Mino Kalesi</button>
+                    <button class="diff-btn" id="kakoiBtn-yagura" onclick="loadKakoiDemo('yagura')">🗼 Yagura Kalesi</button>
+                    <button class="diff-btn" id="kakoiBtn-anaguma" onclick="loadKakoiDemo('anaguma')">🕳️ Anaguma Kalesi</button>
+                </div>
+                <div id="kakoiDescBox" style="background:var(--bg-panel); padding:10px; border-radius:7px; border:1px solid var(--border-color); font-size:0.82rem; line-height:1.45;"></div>
+            </div>
+        </div>
+
         <!-- TAB 1: STEP-BY-STEP ACADEMY -->
         <div class="panel-section" id="tab-academy">
             <div class="card">
@@ -1870,6 +1982,11 @@
                     <span style="font-size:0.78rem; color:var(--text-muted);">Toplam Hamle Sayısı: <strong id="statMoves">0</strong></span>
                     <button class="btn btn-secondary" style="font-size:0.74rem; padding:4px 9px;" onclick="resetUserStats()">İstatistikleri Sıfırla</button>
                 </div>
+            </div>
+
+            <div class="card">
+                <h2>🏅 Kilidi Açılan Rozetler & Görevler</h2>
+                <div class="badges-grid" id="userBadgesGrid"></div>
             </div>
         </div>
 
@@ -2233,6 +2350,288 @@ function getRankTitle(xp) {
     return "10-Kyu Çırak";
 }
 
+
+// ==========================================
+// V20: TSUME PUZZLES, KAKOI, CLOCK, KIF & BADGES
+// ==========================================
+const TSUME_PUZZLES = [
+    {
+        title: "Mat 1: Altın İndirme (Atama-kin)",
+        desc: "Sıra Sente'de (☗). Elindeki Altın Generali (金) doğru kareye indirerek rakip Şahı 1 hamlede mat et!",
+        hint: "Altın Generali Şahın önündeki 2. sıraya (c=7, r=1) indir.",
+        hand: { G: 1 },
+        setup: () => {
+            clearBoard();
+            board[0][7] = { type: "K", owner: "gote", promoted: false };
+            board[0][6] = { type: "G", owner: "gote", promoted: false };
+            board[2][7] = { type: "P", owner: "sente", promoted: false };
+            board[8][4] = { type: "K", owner: "sente", promoted: false };
+            hands.sente.G = 1;
+        }
+    },
+    {
+        title: "Mat 2: Ejderha At (Uma) ile Köşe Matı",
+        desc: "Sıra Sente'de (☗). Terfi etmiş Filini (馬) oynayarak rakip Şahı 1 hamlede mat et!",
+        hint: "Ejderha Atı (馬) 2. sıraya (c=7, r=1) sür.",
+        hand: {},
+        setup: () => {
+            clearBoard();
+            board[0][8] = { type: "K", owner: "gote", promoted: false };
+            board[0][7] = { type: "L", owner: "gote", promoted: false };
+            board[2][6] = { type: "B", owner: "sente", promoted: true };
+            board[2][8] = { type: "G", owner: "sente", promoted: false };
+            board[8][4] = { type: "K", owner: "sente", promoted: false };
+        }
+    },
+    {
+        title: "Mat 3: Kale İndirme Matı (Hisha Drop)",
+        desc: "Sıra Sente'de (☗). Elindeki Kaleyi (飛) boş kareye indirerek matı tamamla!",
+        hint: "Kaleyi (飛) 1. sıraya (c=8, r=1) indir.",
+        hand: { R: 1 },
+        setup: () => {
+            clearBoard();
+            board[0][8] = { type: "K", owner: "gote", promoted: false };
+            board[1][7] = { type: "P", owner: "gote", promoted: false };
+            board[2][8] = { type: "G", owner: "sente", promoted: false };
+            board[8][4] = { type: "K", owner: "sente", promoted: false };
+            hands.sente.R = 1;
+        }
+    }
+];
+
+let currentTsumeIdx = 0;
+
+function loadTsumePuzzle(idx) {
+    currentTsumeIdx = (idx + TSUME_PUZZLES.length) % TSUME_PUZZLES.length;
+    const pz = TSUME_PUZZLES[currentTsumeIdx];
+    pz.setup();
+    document.getElementById("tsumeBadge").textContent = `Mat Bulmacası ${currentTsumeIdx + 1} / ${TSUME_PUZZLES.length}`;
+    document.getElementById("tsumeTitle").textContent = pz.title;
+    document.getElementById("tsumeDesc").textContent = pz.desc;
+    document.getElementById("tsumeFeedback").textContent = "";
+    updateStatus(`🧩 ${pz.title}`, "normal");
+    renderBoard();
+}
+
+function prevTsumePuzzle() {
+    SoundEngine.playSelect();
+    loadTsumePuzzle(currentTsumeIdx - 1);
+}
+
+function nextTsumePuzzle() {
+    SoundEngine.playSelect();
+    loadTsumePuzzle(currentTsumeIdx + 1);
+}
+
+function showTsumeHint() {
+    SoundEngine.playSelect();
+    const pz = TSUME_PUZZLES[currentTsumeIdx];
+    document.getElementById("tsumeFeedback").innerHTML = `💡 <strong>İpucu:</strong> ${escapeChatHtml(pz.hint)}`;
+}
+
+const KAKOI_DEMOS = {
+    mino: {
+        title: "🛡️ Mino Kalesi (Mino-gakoi)",
+        text: "Yatay olarak şahı sağ tarafa (Sente için 2. veya 3. sütuna) kaydırıp Altın ve Gümüş Generallerle yan yana sağlam duvar ören klasik savunmadır. Yatay saldırılara karşı çok dirençlidir.",
+        setup: () => {
+            clearBoard();
+            board[0][4] = { type: "K", owner: "gote", promoted: false };
+            board[8][1] = { type: "K", owner: "sente", promoted: false };
+            board[7][1] = { type: "G", owner: "sente", promoted: false };
+            board[7][2] = { type: "S", owner: "sente", promoted: false };
+            board[8][3] = { type: "G", owner: "sente", promoted: false };
+            board[6][0] = { type: "P", owner: "sente", promoted: false };
+            board[6][1] = { type: "P", owner: "sente", promoted: false };
+            board[6][2] = { type: "P", owner: "sente", promoted: false };
+        }
+    },
+    yagura: {
+        title: "🗼 Yagura Kalesi (Gözetleme Kulesi)",
+        text: "İki Altın ve bir Gümüş Generalin üst üste kule oluşturduğu geleneksel ve çok sağlam bir savunma yapısıdır. Özellikle uzun süreli stratejik oyunlarda tercih edilir.",
+        setup: () => {
+            clearBoard();
+            board[0][4] = { type: "K", owner: "gote", promoted: false };
+            board[8][2] = { type: "K", owner: "sente", promoted: false };
+            board[7][3] = { type: "G", owner: "sente", promoted: false };
+            board[6][2] = { type: "S", owner: "sente", promoted: false };
+            board[7][1] = { type: "G", owner: "sente", promoted: false };
+            board[6][1] = { type: "P", owner: "sente", promoted: false };
+            board[5][2] = { type: "P", owner: "sente", promoted: false };
+            board[5][3] = { type: "P", owner: "sente", promoted: false };
+        }
+    },
+    anaguma: {
+        title: "🕳️ Anaguma Kalesi (Köşe Sığınağı)",
+        text: "Şahı en uç köşeye (19 veya 99 karesine) çekip önünde Altın ve Gümüş blokları kuran, kırılması en zor savunma kalelerinden biridir.",
+        setup: () => {
+            clearBoard();
+            board[0][4] = { type: "K", owner: "gote", promoted: false };
+            board[8][0] = { type: "K", owner: "sente", promoted: false };
+            board[7][0] = { type: "G", owner: "sente", promoted: false };
+            board[7][1] = { type: "S", owner: "sente", promoted: false };
+            board[8][1] = { type: "G", owner: "sente", promoted: false };
+            board[6][0] = { type: "P", owner: "sente", promoted: false };
+            board[6][1] = { type: "P", owner: "sente", promoted: false };
+        }
+    }
+};
+
+function loadKakoiDemo(key) {
+    SoundEngine.playSelect();
+    const item = KAKOI_DEMOS[key] || KAKOI_DEMOS.mino;
+    item.setup();
+    document.querySelectorAll("[id^='kakoiBtn-']").forEach(b => b.classList.remove("active"));
+    const activeBtn = document.getElementById("kakoiBtn-" + key);
+    if (activeBtn) activeBtn.classList.add("active");
+    document.getElementById("kakoiDescBox").innerHTML = `<strong style="color:var(--accent);">${escapeChatHtml(item.title)}</strong><br>${escapeChatHtml(item.text)}`;
+    updateStatus(`${item.title} tahtada gösteriliyor.`, "normal");
+    renderBoard();
+}
+
+// Tournament Clock & Byoyomi
+let clockEnabled = false;
+let clockByoyomiSec = 0;
+let clockTimes = { sente: 300, gote: 300 };
+let clockByoLeft = { sente: 0, gote: 0 };
+let clockInterval = null;
+
+function setClockPreset(preset) {
+    SoundEngine.playSelect();
+    ["off", "rapid5", "std10"].forEach(k => {
+        const el = document.getElementById("clkPreset-" + k);
+        if (el) el.classList.toggle("active", k === preset);
+    });
+    if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
+
+    const bar = document.getElementById("gameClockBar");
+    if (preset === "off") {
+        clockEnabled = false;
+        if (bar) bar.classList.remove("active");
+        return;
+    }
+    clockEnabled = true;
+    const baseSec = preset === "rapid5" ? 300 : 600;
+    clockByoyomiSec = preset === "rapid5" ? 20 : 30;
+    clockTimes = { sente: baseSec, gote: baseSec };
+    clockByoLeft = { sente: clockByoyomiSec, gote: clockByoyomiSec };
+    if (bar) bar.classList.add("active");
+    renderClockUI();
+    startClockTick();
+}
+
+function formatClockSec(sec) {
+    const m = Math.floor(Math.max(0, sec) / 60);
+    const s = Math.floor(Math.max(0, sec) % 60);
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function renderClockUI() {
+    if (!clockEnabled) return;
+    const sEl = document.getElementById("clockSenteTime");
+    const gEl = document.getElementById("clockGoteTime");
+    const sByo = document.getElementById("clockSenteByo");
+    const gByo = document.getElementById("clockGoteByo");
+    const sBox = document.getElementById("clockSenteBox");
+    const gBox = document.getElementById("clockGoteBox");
+    if (sEl) sEl.textContent = formatClockSec(clockTimes.sente);
+    if (gEl) gEl.textContent = formatClockSec(clockTimes.gote);
+    if (sByo) sByo.textContent = clockTimes.sente <= 0 ? `[+${clockByoLeft.sente}s]` : "";
+    if (gByo) gByo.textContent = clockTimes.gote <= 0 ? `[+${clockByoLeft.gote}s]` : "";
+    if (sBox) sBox.classList.toggle("low-time", clockTimes.sente <= 30);
+    if (gBox) gBox.classList.toggle("low-time", clockTimes.gote <= 30);
+}
+
+function startClockTick() {
+    if (clockInterval) clearInterval(clockInterval);
+    clockInterval = setInterval(() => {
+        if (!clockEnabled || gameOver || currentTab !== "ai" || aiThinking) return;
+        const side = turn;
+        if (clockTimes[side] > 0) {
+            clockTimes[side]--;
+            if (clockTimes[side] === 0) clockByoLeft[side] = clockByoyomiSec;
+        } else {
+            clockByoLeft[side]--;
+            if (clockByoLeft[side] <= 0) {
+                gameOver = true;
+                clearInterval(clockInterval);
+                SoundEngine.playError();
+                const winner = side === "sente" ? "Gote (☖)" : "Sente (☗)";
+                updateStatus(`⏰ SÜRE DOLDU! Kazanan: ${winner}`, "check");
+            }
+        }
+        renderClockUI();
+    }, 1000);
+}
+
+function resetClockOnTurnSwitch() {
+    if (!clockEnabled) return;
+    const prevSide = turn === "sente" ? "gote" : "sente";
+    if (clockTimes[prevSide] <= 0) {
+        clockByoLeft[prevSide] = clockByoyomiSec;
+    }
+    renderClockUI();
+}
+
+// KIF Notation Export / Copy
+function buildGameKIFText() {
+    const logEl = document.getElementById(currentTab === "arena" ? "arenaMoveLog" : "aiMoveLog");
+    const rawMoves = logEl ? logEl.textContent.trim() : "";
+    return [
+        "#KIF version=2.0 encoding=UTF-8",
+        "title=Shogi Akademi Maci",
+        "sente=" + (userProfile.username || "Sente"),
+        "gote=Shogi Akademi Motoru",
+        "---",
+        rawMoves || "Hamle yok"
+    ].join("\n");
+}
+
+function copyGameKIF() {
+    SoundEngine.playSelect();
+    const kif = buildGameKIFText();
+    if (navigator.clipboard) {
+        navigator.clipboard.writeText(kif).then(() => {
+            updateStatus("📋 KIF maç notasyonu panoya kopyalandı!", "success");
+        });
+    }
+}
+
+function downloadGameKIF() {
+    SoundEngine.playSelect();
+    const kif = buildGameKIFText();
+    const blob = new Blob([kif], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "shogi-akademi-mac.kif";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    updateStatus("💾 .KIF maç dosyası indirildi.", "success");
+}
+
+// Badges & Achievements
+const ACHIEVEMENT_BADGES = [
+    { id: "first_move", title: "👣 İlk Adım", desc: "En az 10 hamle yap", check: () => userProfile.totalMoves >= 10 },
+    { id: "lesson_pro", title: "🎓 Akademi Öğrencisi", desc: "En az 3 ders tamamla", check: () => (userProfile.completedLessons || []).length >= 3 },
+    { id: "quiz_ace", title: "🧠 Kanji Ustası", desc: "Testte %80 ve üzeri skor al", check: () => userProfile.bestQuizPct >= 80 },
+    { id: "ai_victor", title: "🐉 Motor Fatihi", desc: "Yapay zekaya karşı galibiyet al", check: () => userProfile.aiWins >= 1 }
+];
+
+function evaluateAndRenderBadges() {
+    const grid = document.getElementById("userBadgesGrid");
+    if (!grid) return;
+    if (!Array.isArray(userProfile.unlockedBadges)) userProfile.unlockedBadges = [];
+    ACHIEVEMENT_BADGES.forEach(b => {
+        if (b.check() && !userProfile.unlockedBadges.includes(b.id)) {
+            userProfile.unlockedBadges.push(b.id);
+        }
+    });
+    grid.innerHTML = ACHIEVEMENT_BADGES.map(b => {
+        const isUnl = userProfile.unlockedBadges.includes(b.id);
+        return `<div class="badge-item ${isUnl ? 'unlocked' : ''}"><strong>${b.title}</strong><div style="font-size:0.68rem; color:var(--text-muted);">${b.desc}</div></div>`;
+    }).join("");
+}
+
 function addXP(amount) {
     userProfile.xp += amount;
     saveUserProfile();
@@ -2339,6 +2738,7 @@ function updateProfileUI() {
     document.getElementById("statLessons").textContent = `${userProfile.completedLessons.length} / ${LESSONS.length}`;
     document.getElementById("statBestQuiz").textContent = `%${userProfile.bestQuizPct}`;
     document.getElementById("statMoves").textContent = userProfile.totalMoves;
+    if (typeof evaluateAndRenderBadges === 'function') evaluateAndRenderBadges();
 }
 
 function setAppTheme(themeName) {
@@ -3000,6 +3400,8 @@ const TAB_TITLES = {
     arena: "🔥 Canlı Arena (Online)",
     ai: "🤖 Yapay Zekaya Karşı",
     academy: "🎓 Adım Adım Dersler",
+    tsume: "🧩 Günlük Tsume (Mat)",
+    kakoi: "🏯 Açılış Kaleleri (Kakoi)",
     pieces: "🔍 Taş Ansiklopedisi",
     sim: "🧠 Kanji Simülasyonu & Test",
     sandbox: "⚔️ 2 Kişilik Tahta",
@@ -3052,6 +3454,10 @@ function switchTab(tab) {
         startStandardGame();
     } else if (tab === "profile") {
         updateProfileUI();
+    } else if (tab === "tsume") {
+        loadTsumePuzzle(currentTsumeIdx);
+    } else if (tab === "kakoi") {
+        loadKakoiDemo("mino");
     } else if (tab === "arena") {
         initFirebaseFromStorage();
     }
@@ -4068,7 +4474,27 @@ function postMoveUpdate(moveRecord, notation) {
         return;
     }
 
+    if (currentTab === "tsume") {
+        renderBoard();
+        const opp = turn === "sente" ? "gote" : "sente";
+        const mate = isKingInCheck(board, opp) && !hasAnyLegalMove(board, opp);
+        if (mate) {
+            gameOver = true;
+            SoundEngine.playSuccess();
+            if (!userProfile.tsumeSolved.includes(currentTsumeIdx)) {
+                userProfile.tsumeSolved.push(currentTsumeIdx);
+                addXP(90);
+            }
+            document.getElementById("tsumeFeedback").innerHTML = "<span style='color:#22c55e; font-weight:700;'>🏆 Tebrikler! Şah Mat (Tsumi) tamamlandı (+90 XP).</span>";
+            updateStatus("🏆 Tsume Bulmacası Çözüldü!", "success");
+        } else {
+            document.getElementById("tsumeFeedback").innerHTML = "<span style='color:#fca5a5;'>Bu hamle tek hamlede mat sağlamadı. Sıfırlayıp tekrar deneyebilirsin.</span>";
+        }
+        return;
+    }
+
     turn = turn === "sente" ? "gote" : "sente";
+    if (typeof resetClockOnTurnSwitch === 'function') resetClockOnTurnSwitch();
     logNotation(notation);
 
     const inCheck = isKingInCheck(board, turn);
