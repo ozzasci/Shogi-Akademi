@@ -1744,6 +1744,73 @@
             margin-right: 1px;
         }
 
+
+        /* ==========================================
+           V25: BATTLE FX ON PIECE MOVES & CAPTURES
+           ========================================== */
+        @keyframes battleStrikePulse {
+            0%   { transform: scale(0.82); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.85); }
+            55%  { transform: scale(1.09); box-shadow: 0 0 18px 6px rgba(245, 158, 11, 0.45); }
+            100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+
+        @keyframes battleCaptureBurst {
+            0%   { transform: scale(0.72) rotate(-8deg); filter: brightness(1.5); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.9); }
+            50%  { transform: scale(1.14) rotate(4deg);  filter: brightness(1.25); box-shadow: 0 0 22px 8px rgba(220, 38, 38, 0.55); }
+            100% { transform: scale(1) rotate(0deg);     filter: brightness(1);    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+        }
+
+        @keyframes battlePromoFlare {
+            0%   { transform: scale(0.78); box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.95); }
+            60%  { transform: scale(1.15); box-shadow: 0 0 24px 10px rgba(239, 68, 68, 0.65); }
+            100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+        }
+
+        .battle-slash-ring {
+            position: absolute;
+            inset: -6px;
+            border-radius: 10px;
+            pointer-events: none;
+            border: 2px solid rgba(251, 191, 36, 0.9);
+            animation: battleStrikePulse 0.48s ease-out forwards;
+            z-index: 15;
+        }
+
+        .battle-slash-ring.capture {
+            border-color: rgba(239, 68, 68, 0.95);
+            background: radial-gradient(circle, rgba(239, 68, 68, 0.32) 0%, rgba(239, 68, 68, 0) 72%);
+            animation: battleCaptureBurst 0.55s ease-out forwards;
+        }
+
+        .battle-slash-ring.promo {
+            border-color: rgba(250, 204, 21, 0.98);
+            background: radial-gradient(circle, rgba(250, 204, 21, 0.36) 0%, rgba(220, 38, 38, 0.14) 65%, transparent 80%);
+            animation: battlePromoFlare 0.65s ease-out forwards;
+        }
+
+        .battle-slash-line {
+            position: absolute;
+            width: 120%;
+            height: 2.5px;
+            background: linear-gradient(90deg, transparent, #fde047, #ef4444, transparent);
+            transform: rotate(-34deg) scaleX(0.2);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 16;
+            animation: battleBladeCut 0.42s ease-out forwards;
+        }
+
+        @keyframes battleBladeCut {
+            0%   { opacity: 0.95; transform: rotate(-34deg) scaleX(0.25); }
+            50%  { opacity: 1;    transform: rotate(-34deg) scaleX(1.05); }
+            100% { opacity: 0;    transform: rotate(-34deg) scaleX(1.2); }
+        }
+
+        body[data-battle-fx="false"] .battle-slash-ring,
+        body[data-battle-fx="false"] .battle-slash-line {
+            display: none !important;
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast" data-bg-style="fuji_sakura">
@@ -2401,6 +2468,11 @@
                 </div>
 
                 <div class="setting-row">
+                    <span>Savaş Efektleri (Darbe Halkası, Kılıç İzi & Terfi Parlaması)</span>
+                    <input type="checkbox" id="toggleBattleFx" checked onchange="applyBattleFxOption(); savePreferences();" style="width:17px; height:17px; accent-color:var(--accent);">
+                </div>
+
+                <div class="setting-row">
                     <span>Taş Telaffuz Dili (Ansiklopedi & Hamle)</span>
                     <select id="selectSpeechLang" class="select-input" onchange="onSpeechLangChange()">
                         <option value="tr-TR">🇹🇷 Türkçe Telaffuz</option>
@@ -2490,6 +2562,7 @@ const DEFAULT_USER = {
         bgStyle: "fuji_sakura",
         customBgData: "",
         sound: true,
+        battleFx: true,
         speechLang: "tr-TR",
         moveSpeech: false,
         hints: true,
@@ -3179,8 +3252,55 @@ function applyBoardLayoutOptions() {
     renderBoardCoordinates(flipBoard);
 }
 
+
+let lastBattleEvent = null; // { r, c, kind: 'move' | 'capture' | 'promo' }
+
+function isBattleFxEnabled() {
+    const el = document.getElementById("toggleBattleFx");
+    if (el) return !!el.checked;
+    return (typeof userProfile !== "undefined" && userProfile.prefs && typeof userProfile.prefs.battleFx === "boolean")
+        ? userProfile.prefs.battleFx
+        : true;
+}
+
+function applyBattleFxOption() {
+    const enabled = isBattleFxEnabled();
+    document.body.setAttribute("data-battle-fx", enabled ? "true" : "false");
+    if (typeof userProfile !== "undefined" && userProfile.prefs) {
+        userProfile.prefs.battleFx = enabled;
+    }
+}
+
+function triggerBattleEffect(r, c, kind = "move") {
+    lastBattleEvent = { r, c, kind, ts: Date.now() };
+    if (!isBattleFxEnabled()) return;
+    if (typeof SoundEngine !== "undefined" && SoundEngine.isEnabled()) {
+        if (kind === "promo") SoundEngine.playPromote();
+        else if (kind === "capture") SoundEngine.playKomaStrike(true);
+        else SoundEngine.playKomaStrike(false);
+    }
+}
+
+function attachBattleEffectToCell(cellEl, r, c) {
+    if (!lastBattleEvent || !isBattleFxEnabled()) return;
+    if (lastBattleEvent.r !== r || lastBattleEvent.c !== c) return;
+    if (Date.now() - lastBattleEvent.ts > 1200) return;
+
+    const ring = document.createElement("div");
+    ring.className = "battle-slash-ring" + (lastBattleEvent.kind === "capture" ? " capture" : (lastBattleEvent.kind === "promo" ? " promo" : ""));
+    cellEl.appendChild(ring);
+
+    if (lastBattleEvent.kind === "capture" || lastBattleEvent.kind === "promo") {
+        const blade = document.createElement("div");
+        blade.className = "battle-slash-line";
+        cellEl.appendChild(blade);
+    }
+}
+
 function savePreferences() {
     userProfile.prefs.sound = document.getElementById("toggleSound").checked;
+    const bfxEl = document.getElementById("toggleBattleFx");
+    if (bfxEl) userProfile.prefs.battleFx = bfxEl.checked;
     userProfile.prefs.speechLang = document.getElementById("selectSpeechLang").value;
     userProfile.prefs.moveSpeech = document.getElementById("toggleMoveSpeech").checked;
     userProfile.prefs.hints = document.getElementById("toggleHints").checked;
@@ -3244,6 +3364,10 @@ function applyUserPreferencesToUI() {
     if (bb) bb.classList.add("active");
 
     document.getElementById("toggleSound").checked = p.sound;
+    const bfxEl = document.getElementById("toggleBattleFx");
+    const bfxVal = (typeof p.battleFx === "boolean") ? p.battleFx : true;
+    if (bfxEl) bfxEl.checked = bfxVal;
+    document.body.setAttribute("data-battle-fx", bfxVal ? "true" : "false");
     document.getElementById("selectSpeechLang").value = p.speechLang;
     document.getElementById("toggleMoveSpeech").checked = p.moveSpeech;
     document.getElementById("toggleHints").checked = p.hints;
@@ -4361,7 +4485,8 @@ function startStandardGame() {
 }
 
 function doFurigoma() {
-    SoundEngine.playKomaStrike(true);
+    if (typeof triggerBattleEffect === "function") triggerBattleEffect(toR, toC, "move");
+    else SoundEngine.playKomaStrike(true);
     let senteCount = 0;
     for (let i = 0; i < 5; i++) {
         const isTokin = Math.random() < 0.5;
@@ -4702,9 +4827,14 @@ function finalizeBoardMove(fromR, fromC, toR, toC, promote) {
 
     if (promote) {
         piece.promoted = true;
-        SoundEngine.playPromote();
+        if (typeof triggerBattleEffect === "function") triggerBattleEffect(toR, toC, "promo");
+        else SoundEngine.playPromote();
+    } else if (captured) {
+        if (typeof triggerBattleEffect === "function") triggerBattleEffect(toR, toC, "capture");
+        else SoundEngine.playKomaStrike(true);
     } else {
-        SoundEngine.playKomaStrike(!!captured);
+        if (typeof triggerBattleEffect === "function") triggerBattleEffect(toR, toC, "move");
+        else SoundEngine.playKomaStrike(false);
     }
 
     if (document.getElementById("toggleMoveSpeech").checked) {
@@ -4914,6 +5044,7 @@ function renderBoard() {
                 cell.appendChild(koma);
             }
 
+            if (typeof attachBattleEffectToCell === "function") attachBattleEffectToCell(cell, r, c);
             cell.onclick = () => handleCellClick(r, c);
             boardEl.appendChild(cell);
         }
