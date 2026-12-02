@@ -1639,40 +1639,78 @@
             display: flex;
         }
 
-        /* Side Komadai (Left & Right of Board) */
+        /* Side Komadai (Left & Right of Board) - Full Board Width Preserved */
+        @media (min-width: 900px) {
+            main {
+                max-width: 1280px;
+            }
+        }
         body[data-side-komadai="true"] .game-area {
-            max-width: 650px;
+            max-width: 620px;
+            width: 100%;
         }
         .board-stage-row {
             display: flex;
             align-items: stretch;
             justify-content: center;
-            gap: 8px;
+            gap: 6px;
             width: 100%;
         }
         body[data-side-komadai="true"] .board-stage-row .board-wrapper {
-            flex: 1;
-            min-width: 0;
+            flex: 1 1 auto;
+            width: 100%;
+            max-width: 470px;
+            min-width: 280px;
         }
         body[data-side-komadai="true"] .komadai.side-mode {
-            flex-direction: column;
-            width: 72px;
+            flex: 0 0 54px;
+            width: 54px;
             min-height: auto;
-            padding: 8px 5px;
+            padding: 6px 3px;
+            flex-direction: column;
             justify-content: flex-start;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
         body[data-side-komadai="true"] .komadai.side-mode .komadai-title {
             writing-mode: vertical-rl;
             text-orientation: mixed;
-            font-size: 0.72rem;
+            font-size: 0.68rem;
+            max-height: 110px;
+            overflow: hidden;
         }
         body[data-side-komadai="true"] .komadai.side-mode .hand-pieces {
             flex-direction: column;
             align-items: center;
             justify-content: flex-start;
-            gap: 6px;
+            gap: 5px;
+            width: 100%;
+        }
+        body[data-side-komadai="true"] .komadai.side-mode .hand-btn-symbol {
+            padding: 3px 5px !important;
+            font-size: 0.92rem !important;
+            width: 100%;
+            justify-content: center;
+        }
+        /* Compact on narrow phone screens so board keeps maximum room */
+        @media (max-width: 540px) {
+            body[data-side-komadai="true"] .board-stage-row {
+                gap: 4px;
+            }
+            body[data-side-komadai="true"] .komadai.side-mode {
+                flex: 0 0 42px;
+                width: 42px;
+                padding: 4px 2px;
+            }
+            body[data-side-komadai="true"] .komadai.side-mode .komadai-title span:last-child {
+                display: none;
+            }
+            body[data-side-komadai="true"] .komadai.side-mode .hand-btn-symbol {
+                padding: 2px 3px !important;
+                font-size: 0.84rem !important;
+                flex-direction: column;
+                gap: 1px;
+            }
         }
 
 
