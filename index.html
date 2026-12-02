@@ -1495,6 +1495,49 @@
             line-height: 1.1;
         }
 
+
+        /* ==========================================
+           3D CAMERA ANGLE & PERSPECTIVE PRESETS
+           ========================================== */
+        body[data-board-3d="true"] .shogi-board {
+            transform: rotateX(var(--cam-rx, 24deg)) rotateZ(var(--cam-rz, 0deg)) scale(var(--cam-scale, 1));
+        }
+
+        .camera-control-bar {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            width: 100%;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 6px 8px;
+        }
+
+        body[data-board-3d="true"] .camera-control-bar {
+            display: flex;
+        }
+
+        .cam-btn {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .cam-btn:hover, .cam-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast" data-bg-style="fuji_sakura">
@@ -1554,6 +1597,15 @@
 
         <div class="board-wrapper">
             <div class="shogi-board" id="board"></div>
+        </div>
+
+        <div class="camera-control-bar" id="cameraControlBar">
+            <span style="font-size:0.72rem; color:var(--text-muted); font-weight:700;">🎥 Kamera Açısı:</span>
+            <button class="cam-btn active" id="camPreset-classic" onclick="setCameraPreset('classic')">📐 Klasik (24°)</button>
+            <button class="cam-btn" id="camPreset-low" onclick="setCameraPreset('low')">🏯 Masa Başından (38°)</button>
+            <button class="cam-btn" id="camPreset-left" onclick="setCameraPreset('left')">↖️ Sol Çapraz</button>
+            <button class="cam-btn" id="camPreset-right" onclick="setCameraPreset('right')">↗️ Sağ Çapraz</button>
+            <button class="cam-btn" id="camPreset-top" onclick="setCameraPreset('top')">🦅 Kuş Bakışı</button>
         </div>
 
         <div class="komadai" id="komadai-sente">
@@ -2042,6 +2094,17 @@
                         <span class="swatch-dot" style="background:linear-gradient(135deg, #f3d299, #5c3a18);"></span> 🧊 3D Tahta & Taşlar
                     </button>
                 </div>
+                <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border-color);">
+                    <div style="font-size:0.76rem; color:var(--text-muted); margin-bottom:6px; font-weight:600;">🎥 3D Kamera Açısı Ayarı (Eğim & Dönüş):</div>
+                    <div style="display:flex; gap:10px; align-items:center; margin-bottom:6px;">
+                        <span style="font-size:0.75rem; min-width:75px;">Eğim (X): <strong id="camRxVal">24°</strong></span>
+                        <input type="range" id="sliderCamRx" min="0" max="46" value="24" style="flex:1; accent-color:var(--accent);" oninput="updateCustomCameraAngle()">
+                    </div>
+                    <div style="display:flex; gap:10px; align-items:center;">
+                        <span style="font-size:0.75rem; min-width:75px;">Yön (Z): <strong id="camRzVal">0°</strong></span>
+                        <input type="range" id="sliderCamRz" min="-28" max="28" value="0" style="flex:1; accent-color:var(--accent);" oninput="updateCustomCameraAngle()">
+                    </div>
+                </div>
             </div>
 
             <div class="card">
@@ -2125,6 +2188,9 @@ const DEFAULT_USER = {
         boardTheme: "kaya",
         pieceTheme: "contrast",
         board3D: false,
+        camRx: 24,
+        camRz: 0,
+        camPreset: "classic",
         bgStyle: "fuji_sakura",
         customBgData: "",
         sound: true,
@@ -2347,6 +2413,60 @@ function handleCustomBgUpload(event) {
     reader.readAsDataURL(file);
 }
 
+
+const CAMERA_PRESETS = {
+    classic: { rx: 24, rz: 0, scale: 1.0 },
+    low:     { rx: 38, rz: 0, scale: 0.96 },
+    left:    { rx: 28, rz: -14, scale: 0.93 },
+    right:   { rx: 28, rz: 14, scale: 0.93 },
+    top:     { rx: 6,  rz: 0, scale: 1.0 }
+};
+
+function applyCameraVariables(rx, rz, scale = 1.0) {
+    document.body.style.setProperty("--cam-rx", rx + "deg");
+    document.body.style.setProperty("--cam-rz", rz + "deg");
+    document.body.style.setProperty("--cam-scale", String(scale));
+    const sRx = document.getElementById("sliderCamRx");
+    const sRz = document.getElementById("sliderCamRz");
+    const vRx = document.getElementById("camRxVal");
+    const vRz = document.getElementById("camRzVal");
+    if (sRx) sRx.value = rx;
+    if (sRz) sRz.value = rz;
+    if (vRx) vRx.textContent = rx + "°";
+    if (vRz) vRz.textContent = rz + "°";
+}
+
+function setCameraPreset(presetName) {
+    SoundEngine.playSelect();
+    if (document.body.getAttribute("data-board-3d") !== "true") {
+        setBoard3DMode(true);
+    }
+    const p = CAMERA_PRESETS[presetName] || CAMERA_PRESETS.classic;
+    applyCameraVariables(p.rx, p.rz, p.scale);
+    userProfile.prefs.camRx = p.rx;
+    userProfile.prefs.camRz = p.rz;
+    userProfile.prefs.camPreset = presetName;
+    document.querySelectorAll("[id^='camPreset-']").forEach(b => b.classList.remove("active"));
+    const activeBtn = document.getElementById("camPreset-" + presetName);
+    if (activeBtn) activeBtn.classList.add("active");
+    saveUserProfile();
+}
+
+function updateCustomCameraAngle() {
+    if (document.body.getAttribute("data-board-3d") !== "true") {
+        setBoard3DMode(true);
+    }
+    const rx = parseInt(document.getElementById("sliderCamRx").value, 10) || 0;
+    const rz = parseInt(document.getElementById("sliderCamRz").value, 10) || 0;
+    const scale = Math.abs(rz) > 6 ? 0.93 : (rx > 34 ? 0.96 : 1.0);
+    applyCameraVariables(rx, rz, scale);
+    userProfile.prefs.camRx = rx;
+    userProfile.prefs.camRz = rz;
+    userProfile.prefs.camPreset = "custom";
+    document.querySelectorAll("[id^='camPreset-']").forEach(b => b.classList.remove("active"));
+    saveUserProfile();
+}
+
 function setBoard3DMode(enabled) {
     SoundEngine.playSelect();
     const is3D = !!enabled;
@@ -2401,6 +2521,13 @@ function applyUserPreferencesToUI() {
 
     const is3D = !!p.board3D;
     document.body.setAttribute("data-board-3d", is3D ? "true" : "false");
+    const cRx = (typeof p.camRx === "number") ? p.camRx : 24;
+    const cRz = (typeof p.camRz === "number") ? p.camRz : 0;
+    const cScale = Math.abs(cRz) > 6 ? 0.93 : (cRx > 34 ? 0.96 : 1.0);
+    applyCameraVariables(cRx, cRz, cScale);
+    document.querySelectorAll("[id^='camPreset-']").forEach(b => b.classList.remove("active"));
+    const cBtn = document.getElementById("camPreset-" + (p.camPreset || "classic"));
+    if (cBtn) cBtn.classList.add("active");
     const btn2d = document.getElementById("viewMode-2d");
     const btn3d = document.getElementById("viewMode-3d");
     if (btn2d) btn2d.classList.toggle("active", !is3D);
