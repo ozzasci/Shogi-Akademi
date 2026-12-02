@@ -1256,6 +1256,126 @@
             gap: 8px;
         }
 
+
+        /* ==========================================
+           3D PERSPECTIVE BOARD & 3D THICK KOMA PIECES
+           ========================================== */
+        body[data-board-3d="true"] .board-wrapper {
+            perspective: 1100px;
+            background: transparent;
+            box-shadow: none;
+            padding: 10px 6px 26px 6px;
+        }
+
+        body[data-board-3d="true"] .shogi-board {
+            transform: rotateX(24deg);
+            transform-style: preserve-3d;
+            border: 3px solid var(--wood-border);
+            border-radius: 6px;
+            box-shadow:
+                0 6px 0 #4a2e12,
+                0 12px 0 #38220c,
+                0 18px 0 #261607,
+                0 28px 38px rgba(0, 0, 0, 0.72);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+        }
+
+        body[data-board-3d="true"] .cell {
+            transform-style: preserve-3d;
+            box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.14);
+        }
+
+        body[data-board-3d="true"] .koma {
+            width: 86%;
+            height: 90%;
+            transform: translateZ(8px) rotateX(-12deg);
+            box-shadow:
+                0 4px 0 #8c5828,
+                0 7px 0 #5c3a18,
+                0 12px 14px rgba(0, 0, 0, 0.58);
+            border-bottom: 2px solid rgba(60, 35, 12, 0.75);
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        body[data-board-3d="true"] .koma:hover {
+            transform: translateZ(14px) rotateX(-12deg) scale(1.04);
+            box-shadow:
+                0 6px 0 #8c5828,
+                0 10px 0 #5c3a18,
+                0 18px 20px rgba(0, 0, 0, 0.65);
+        }
+
+        body[data-board-3d="true"] .koma.gote {
+            transform: translateZ(8px) rotateX(-12deg) rotate(180deg);
+            box-shadow:
+                0 -4px 0 #2b1d12,
+                0 -7px 0 #1a110a,
+                0 -12px 14px rgba(0, 0, 0, 0.58);
+        }
+
+        body[data-board-3d="true"] .koma.gote:hover {
+            transform: translateZ(14px) rotateX(-12deg) rotate(180deg) scale(1.04);
+        }
+
+        /* 3D edge colors per piece theme */
+        body[data-board-3d="true"][data-piece-theme="contrast"] .koma.gote,
+        body[data-board-3d="true"][data-piece-theme="chess"] .koma.gote {
+            box-shadow:
+                0 -4px 0 #1f2937,
+                0 -7px 0 #090d16,
+                0 -12px 14px rgba(0, 0, 0, 0.65);
+        }
+
+        body[data-board-3d="true"][data-piece-theme="chess"] .koma.sente {
+            box-shadow:
+                0 4px 0 #cbd5e1,
+                0 7px 0 #94a3b8,
+                0 12px 14px rgba(0, 0, 0, 0.5);
+        }
+
+        body[data-board-3d="true"][data-piece-theme="team"] .koma.sente {
+            box-shadow:
+                0 4px 0 #3b82f6,
+                0 7px 0 #1d4ed8,
+                0 12px 14px rgba(0, 0, 0, 0.5);
+        }
+
+        body[data-board-3d="true"][data-piece-theme="team"] .koma.gote {
+            box-shadow:
+                0 -4px 0 #ef4444,
+                0 -7px 0 #b91c1c,
+                0 -12px 14px rgba(0, 0, 0, 0.55);
+        }
+
+        body[data-board-3d="true"][data-piece-theme="jade"] .koma.sente {
+            box-shadow:
+                0 4px 0 #10b981,
+                0 7px 0 #047857,
+                0 12px 14px rgba(0, 0, 0, 0.5);
+        }
+
+        body[data-board-3d="true"] .cell.selected .koma {
+            transform: translateZ(18px) rotateX(-10deg) scale(1.07);
+        }
+
+        body[data-board-3d="true"] .cell.selected .koma.gote {
+            transform: translateZ(18px) rotateX(-10deg) rotate(180deg) scale(1.07);
+        }
+
+        /* 3D Big Koma in Encyclopedia & Quiz */
+        body[data-board-3d="true"] .big-koma {
+            transform: perspective(400px) rotateX(12deg);
+            box-shadow:
+                0 6px 0 #8c5828,
+                0 11px 0 #5c3a18,
+                0 16px 22px rgba(0, 0, 0, 0.6);
+        }
+
+        /* 3D Komadai (Piece Tray) */
+        body[data-board-3d="true"] .komadai {
+            box-shadow: 0 4px 0 var(--border-color), 0 8px 16px rgba(0, 0, 0, 0.35);
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast">
@@ -1298,6 +1418,7 @@
                 <button class="tab-btn" data-tab="supporter" onclick="switchTab('supporter')" style="color:var(--accent);">🎁 Destek Paketi</button>
                 <button class="tab-btn" data-tab="links" onclick="switchTab('links')">🌐 Resmi Kaynaklar</button>
                 <button class="tab-btn" data-tab="contact" onclick="switchTab('contact')">💬 Telif & İletişim</button>
+                <button class="tab-btn" id="quick3DToggleMenuBtn" onclick="toggleBoard3DFromMenu()">🧊 3D Tahta Görünümü: Kapalı</button>
                 <button class="tab-btn" data-tab="settings" onclick="switchTab('settings')">⚙️ Ayarlar & Tema</button>
             </div>
         </div>
@@ -1772,6 +1893,19 @@
             </div>
 
             <div class="card">
+                <h2>🧊 Görünüm Boyutu (2D Klasik / 3D Derinlikli Tahta & Taşlar)</h2>
+                <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:8px;">Tahtayı ve Shogi taşlarını perspektifli 3D ahşap blok görünümünde veya düz 2D turnuva görünümünde kullanabilirsin:</p>
+                <div class="theme-grid">
+                    <button class="theme-swatch-btn active" id="viewMode-2d" onclick="setBoard3DMode(false)">
+                        <span class="swatch-dot" style="background:var(--accent);"></span> 📐 2D Klasik Görünüm
+                    </button>
+                    <button class="theme-swatch-btn" id="viewMode-3d" onclick="setBoard3DMode(true)">
+                        <span class="swatch-dot" style="background:linear-gradient(135deg, #f3d299, #5c3a18);"></span> 🧊 3D Tahta & Taşlar
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
                 <h2>🔊 Ses, Telaffuz ve Görünüm Ayarları</h2>
                 
                 <div class="setting-row">
@@ -1851,6 +1985,7 @@ const DEFAULT_USER = {
         appTheme: "default",
         boardTheme: "kaya",
         pieceTheme: "contrast",
+        board3D: false,
         sound: true,
         speechLang: "tr-TR",
         moveSpeech: false,
@@ -2028,6 +2163,32 @@ function setPieceTheme(pieceThemeName) {
     saveUserProfile();
 }
 
+function setBoard3DMode(enabled) {
+    SoundEngine.playSelect();
+    const is3D = !!enabled;
+    document.body.setAttribute("data-board-3d", is3D ? "true" : "false");
+    userProfile.prefs.board3D = is3D;
+
+    const btn2d = document.getElementById("viewMode-2d");
+    const btn3d = document.getElementById("viewMode-3d");
+    if (btn2d) btn2d.classList.toggle("active", !is3D);
+    if (btn3d) btn3d.classList.toggle("active", is3D);
+
+    const menuBtn = document.getElementById("quick3DToggleMenuBtn");
+    if (menuBtn) {
+        menuBtn.textContent = is3D ? "🧊 3D Tahta Görünümü: Açık" : "🧊 3D Tahta Görünümü: Kapalı";
+    }
+    saveUserProfile();
+}
+
+function toggleBoard3DFromMenu() {
+    const current = document.body.getAttribute("data-board-3d") === "true";
+    setBoard3DMode(!current);
+    const dropdown = document.getElementById("mainMenuDropdown");
+    if (dropdown) dropdown.classList.remove("open");
+    updateStatus(!current ? "🧊 3D Tahta ve Taş görünümü aktif edildi." : "📐 2D Klasik görünüm aktif edildi.", "normal");
+}
+
 function savePreferences() {
     userProfile.prefs.sound = document.getElementById("toggleSound").checked;
     userProfile.prefs.speechLang = document.getElementById("selectSpeechLang").value;
@@ -2043,6 +2204,14 @@ function applyUserPreferencesToUI() {
     document.body.setAttribute("data-app-theme", p.appTheme);
     document.body.setAttribute("data-board-theme", p.boardTheme);
     document.body.setAttribute("data-piece-theme", p.pieceTheme || "contrast");
+    const is3D = !!p.board3D;
+    document.body.setAttribute("data-board-3d", is3D ? "true" : "false");
+    const btn2d = document.getElementById("viewMode-2d");
+    const btn3d = document.getElementById("viewMode-3d");
+    if (btn2d) btn2d.classList.toggle("active", !is3D);
+    if (btn3d) btn3d.classList.toggle("active", is3D);
+    const menuBtn = document.getElementById("quick3DToggleMenuBtn");
+    if (menuBtn) menuBtn.textContent = is3D ? "🧊 3D Tahta Görünümü: Açık" : "🧊 3D Tahta Görünümü: Kapalı";
     document.body.classList.toggle("show-hints", p.hints);
 
     document.querySelectorAll("[id^='pieceTheme-']").forEach(btn => btn.classList.remove("active"));
