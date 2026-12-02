@@ -2519,6 +2519,11 @@
                 </div>
 
                 <div class="setting-row">
+                    <span>Yenilen Taşın Efekt Sesi ve Adı Seslendirilsin</span>
+                    <input type="checkbox" id="toggleCaptureSpeech" checked onchange="savePreferences()" style="width:17px; height:17px; accent-color:var(--accent);">
+                </div>
+
+                <div class="setting-row">
                     <span>Eğitim Yön Okları (FESA Md. 6.3)</span>
                     <input type="checkbox" id="toggleHints" checked onchange="toggleEducationalHints(); savePreferences();" style="width:17px; height:17px; accent-color:var(--accent);">
                 </div>
@@ -2596,6 +2601,7 @@ const DEFAULT_USER = {
         battleFx: true,
         speechLang: "tr-TR",
         moveSpeech: false,
+        captureSpeech: true,
         hints: true,
         romaji: true,
         zone: true,
@@ -3354,6 +3360,8 @@ function savePreferences() {
     if (bfxEl) userProfile.prefs.battleFx = bfxEl.checked;
     userProfile.prefs.speechLang = document.getElementById("selectSpeechLang").value;
     userProfile.prefs.moveSpeech = document.getElementById("toggleMoveSpeech").checked;
+    const csEl = document.getElementById("toggleCaptureSpeech");
+    if (csEl) userProfile.prefs.captureSpeech = csEl.checked;
     userProfile.prefs.hints = document.getElementById("toggleHints").checked;
     userProfile.prefs.romaji = document.getElementById("toggleRomaji").checked;
     userProfile.prefs.zone = document.getElementById("toggleZone").checked;
@@ -3421,6 +3429,8 @@ function applyUserPreferencesToUI() {
     document.body.setAttribute("data-battle-fx", bfxVal ? "true" : "false");
     document.getElementById("selectSpeechLang").value = p.speechLang;
     document.getElementById("toggleMoveSpeech").checked = p.moveSpeech;
+    const csEl = document.getElementById("toggleCaptureSpeech");
+    if (csEl) csEl.checked = (typeof p.captureSpeech === "boolean") ? p.captureSpeech : true;
     document.getElementById("toggleHints").checked = p.hints;
     document.getElementById("toggleRomaji").checked = p.romaji;
     document.getElementById("toggleZone").checked = p.zone;
@@ -3587,6 +3597,101 @@ const SoundEngine = {
         osc.start(now);
         osc.stop(now + 0.22);
     },
+
+    playCaptureByPiece(pieceType, wasPromoted = false) {
+        if (!this.isEnabled()) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        // Per-piece acoustic signature (frequency, waveform, sweep & resonance)
+        const profileMap = {
+            K: { type: "sawtooth", f0: 260, f1: 58,  dur: 0.28, gain: 0.34, q: 3.5 }, // Şah: ağır dramatik darbe
+            R: { type: "square",   f0: 540, f1: 110, dur: 0.16, gain: 0.22, q: 4.5 }, // Kale: keskin metalik vuruş
+            B: { type: "triangle", f0: 680, f1: 190, dur: 0.15, gain: 0.26, q: 3.0 }, // Fil: parlak çapraz çınlama
+            G: { type: "sine",     f0: 587, f1: 220, dur: 0.18, gain: 0.25, q: 2.5 }, // Altın: tok altın tınısı
+            S: { type: "triangle", f0: 784, f1: 260, dur: 0.14, gain: 0.22, q: 3.2 }, // Gümüş: ince gümüş tınısı
+            N: { type: "sawtooth", f0: 490, f1: 245, dur: 0.13, gain: 0.20, q: 2.8 }, // At: sıçrama/nal tınısı
+            L: { type: "square",   f0: 820, f1: 210, dur: 0.12, gain: 0.18, q: 5.0 }, // Mızrak: ince ok/kargı vızıltısı
+            P: { type: "triangle", f0: 360, f1: 95,  dur: 0.09, gain: 0.24, q: 2.0 }  // Piyon: kısa ahşap darbe
+        };
+
+        const cfg = profileMap[pieceType] || profileMap.P;
+        const promoBoost = wasPromoted ? 1.18 : 1.0;
+
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const gain = this.ctx.createGain();
+
+        osc.type = cfg.type;
+        osc.frequency.setValueAtTime(cfg.f0 * promoBoost, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(45, cfg.f1), now + cfg.dur);
+
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(cfg.f0 * 1.4, now);
+        filter.Q.value = cfg.q;
+
+        gain.gain.setValueAtTime(cfg.gain, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + cfg.dur);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + cfg.dur + 0.02);
+
+        if (wasPromoted) {
+            const sub = this.ctx.createOscillator();
+            const subGain = this.ctx.createGain();
+            sub.type = "sine";
+            sub.frequency.setValueAtTime(880, now + 0.04);
+            sub.frequency.exponentialRampToValueAtTime(1174, now + 0.18);
+            subGain.gain.setValueAtTime(0.14, now + 0.04);
+            subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            sub.connect(subGain);
+            subGain.connect(this.ctx.destination);
+            sub.start(now + 0.04);
+            sub.stop(now + 0.21);
+        }
+    },
+    announceCapturedPiece(pieceType, wasPromoted = false) {
+        if (!this.isEnabled() || !("speechSynthesis" in window)) return;
+        const capToggle = document.getElementById("toggleCaptureSpeech");
+        if (capToggle && !capToggle.checked) return;
+
+        const langMode = document.getElementById("selectSpeechLang") ? document.getElementById("selectSpeechLang").value : "tr-TR";
+        if (langMode === "off") return;
+
+        const def = PIECE_DEFS[pieceType];
+        if (!def) return;
+
+        const trName = wasPromoted && def.promoName ? def.promoName : def.name;
+        const jpName = wasPromoted && def.promoJpSpeech ? def.promoJpSpeech : def.jpSpeech;
+
+        window.speechSynthesis.cancel();
+        if (langMode === "ja-JP") {
+            const u = new SpeechSynthesisUtterance(jpName);
+            u.lang = "ja-JP";
+            u.rate = 0.94;
+            window.speechSynthesis.speak(u);
+        } else if (langMode === "both") {
+            const uJp = new SpeechSynthesisUtterance(jpName);
+            uJp.lang = "ja-JP";
+            uJp.rate = 0.94;
+            const uTr = new SpeechSynthesisUtterance(trName + " yendi");
+            uTr.lang = "tr-TR";
+            uTr.rate = 0.98;
+            window.speechSynthesis.speak(uJp);
+            window.speechSynthesis.speak(uTr);
+        } else {
+            const uTr = new SpeechSynthesisUtterance(trName + " yendi");
+            uTr.lang = "tr-TR";
+            uTr.rate = 0.98;
+            window.speechSynthesis.speak(uTr);
+        }
+    },
+
     speakPiece(pieceType, isPromoted = false) {
         if (!this.isEnabled() || !("speechSynthesis" in window)) return;
         const langMode = document.getElementById("selectSpeechLang").value;
@@ -4883,6 +4988,9 @@ function finalizeBoardMove(fromR, fromC, toR, toC, promote) {
     } else if (captured) {
         if (typeof triggerBattleEffect === "function") triggerBattleEffect(toR, toC, "capture");
         else SoundEngine.playKomaStrike(true);
+        if (typeof SoundEngine !== "undefined" && SoundEngine.playCaptureByPiece) {
+            SoundEngine.playCaptureByPiece(captured.type, !!captured.promoted);
+        }
     } else {
         if (typeof triggerBattleEffect === "function") triggerBattleEffect(toR, toC, "move");
         else SoundEngine.playKomaStrike(false);
@@ -4903,6 +5011,11 @@ function finalizeBoardMove(fromR, fromC, toR, toC, promote) {
     selected = null;
     validMoves = [];
 
+    if (captured && typeof SoundEngine !== "undefined" && SoundEngine.announceCapturedPiece) {
+        setTimeout(() => {
+            SoundEngine.announceCapturedPiece(captured.type, !!captured.promoted);
+        }, 120);
+    }
     const moveRecord = { isDrop: false, piece, promoted: promote, captured };
     postMoveUpdate(moveRecord, `${piece.owner === "sente" ? "☗" : "☖"} ${PIECE_DEFS[piece.type].kanji} (${9-toC}${toR+1})${promote ? "+" : ""}`);
 }
