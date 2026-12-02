@@ -1378,7 +1378,7 @@
 
 
         /* ==========================================
-           JAPANESE CULTURE BACKGROUND SYSTEM
+           JAPANESE CULTURE BACKGROUND SYSTEM (V17 FIX)
            ========================================== */
         body::before {
             content: "";
@@ -1389,17 +1389,33 @@
             background-position: center;
             background-repeat: no-repeat;
             opacity: var(--bg-photo-opacity, 0);
-            filter: blur(var(--bg-photo-blur, 0px)) saturate(var(--bg-photo-sat, 1));
+            filter: blur(var(--bg-photo-blur, 0px)) contrast(1.08) brightness(0.72) saturate(1.12);
+            pointer-events: none;
+            z-index: -2;
+            transition: opacity 0.3s ease, background-image 0.3s ease;
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background: rgba(16, 13, 11, var(--bg-scrim-opacity, 0));
             pointer-events: none;
             z-index: -1;
-            transition: opacity 0.3s ease, background-image 0.3s ease;
+            transition: background 0.3s ease;
         }
 
         body[data-bg-style="fuji_sakura"] {
             --bg-photo: url("./bg-fuji-sakura.jpg");
-            --bg-photo-opacity: 0.34;
-            --bg-photo-blur: 1.5px;
-            --bg-photo-sat: 1.05;
+            --bg-photo-opacity: 0.55;
+            --bg-photo-blur: 1px;
+            --bg-scrim-opacity: 0.32;
+        }
+
+        body[data-bg-style="custom"] {
+            --bg-photo-opacity: 0.55;
+            --bg-photo-blur: 1px;
+            --bg-scrim-opacity: 0.32;
         }
 
         body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .card,
@@ -1407,9 +1423,14 @@
         body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .komadai,
         body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .status-banner,
         body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) header,
-        body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .app-footer {
-            background-color: rgba(28, 25, 23, 0.84);
-            backdrop-filter: blur(4px);
+        body[data-bg-style="fuji_sakura"]:not([data-app-theme="parchment"]) .app-footer,
+        body[data-bg-style="custom"]:not([data-app-theme="parchment"]) .card,
+        body[data-bg-style="custom"]:not([data-app-theme="parchment"]) .side-panel,
+        body[data-bg-style="custom"]:not([data-app-theme="parchment"]) .komadai,
+        body[data-bg-style="custom"]:not([data-app-theme="parchment"]) .status-banner,
+        body[data-bg-style="custom"]:not([data-app-theme="parchment"]) header,
+        body[data-bg-style="custom"]:not([data-app-theme="parchment"]) .app-footer {
+            background-color: rgba(28, 25, 23, 0.90);
         }
 
         body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .card,
@@ -1417,26 +1438,27 @@
         body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .komadai,
         body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .status-banner,
         body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] header,
-        body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .app-footer {
-            background-color: rgba(247, 242, 231, 0.88);
-            backdrop-filter: blur(4px);
+        body[data-bg-style="fuji_sakura"][data-app-theme="parchment"] .app-footer,
+        body[data-bg-style="custom"][data-app-theme="parchment"] .card,
+        body[data-bg-style="custom"][data-app-theme="parchment"] .side-panel,
+        body[data-bg-style="custom"][data-app-theme="parchment"] .komadai,
+        body[data-bg-style="custom"][data-app-theme="parchment"] .status-banner,
+        body[data-bg-style="custom"][data-app-theme="parchment"] header,
+        body[data-bg-style="custom"][data-app-theme="parchment"] .app-footer {
+            background-color: rgba(247, 242, 231, 0.93);
         }
 
-        body[data-bg-style="custom"] {
-            --bg-photo-opacity: 0.34;
-            --bg-photo-blur: 1.5px;
-            --bg-photo-sat: 1.05;
+        /* Keep header & dropdown menu always above cards and boards */
+        header {
+            position: relative;
+            z-index: 200;
+        }
+        .menu-dropdown {
+            z-index: 9999 !important;
+            background: var(--bg-panel) !important;
+            opacity: 1 !important;
         }
 
-        body[data-bg-style="custom"] .card,
-        body[data-bg-style="custom"] .side-panel,
-        body[data-bg-style="custom"] .komadai,
-        body[data-bg-style="custom"] .status-banner,
-        body[data-bg-style="custom"] header,
-        body[data-bg-style="custom"] .app-footer {
-            background-color: rgba(28, 25, 23, 0.84);
-            backdrop-filter: blur(4px);
-        }
 
     </style>
 </head>
@@ -2278,7 +2300,7 @@ function handleCustomBgUpload(event) {
             canvas.height = Math.round(img.height * scale);
             const ctx = canvas.getContext("2d");
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
             userProfile.prefs.customBgData = dataUrl;
             document.body.style.setProperty("--bg-photo", `url("${dataUrl}")`);
             setBackgroundStyle("custom");
