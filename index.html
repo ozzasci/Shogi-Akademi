@@ -1675,6 +1675,26 @@
             gap: 6px;
         }
 
+
+        /* ==========================================
+           V22: EUROPEAN / INTERNATIONAL PIECE STYLE
+           ========================================== */
+        body[data-piece-style="european"] .koma-kanji {
+            font-size: clamp(0.88rem, 3.1vw, 1.18rem);
+            letter-spacing: 0.4px;
+            font-weight: 900;
+        }
+        body[data-piece-style="european"] .big-koma-kanji {
+            font-size: 1.85rem;
+            letter-spacing: 0.6px;
+        }
+        body[data-piece-style="european"] .koma.promoted .koma-kanji::before {
+            content: "+";
+            font-size: 0.72em;
+            vertical-align: top;
+            margin-right: 1px;
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast" data-bg-style="fuji_sakura">
@@ -2287,6 +2307,19 @@
             </div>
 
             <div class="card">
+                <h2>🌍 Taş Görünüm Stili (Japon Kanji / Avrupa FESA)</h2>
+                <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:6px;">Taşların üzerinde geleneksel Japon Kanji karakterleri veya uluslararası/Avrupa taş kodları (K, R, B, G, S, N, L, P ve terfi için +) görünsün:</p>
+                <div class="theme-grid">
+                    <button class="theme-swatch-btn active" id="pieceStyle-japanese" onclick="setPieceStyle('japanese')">
+                        <span class="swatch-dot" style="background:var(--accent);"></span> 🇯🇵 Japon Kanji (王 / 飛 / 角)
+                    </button>
+                    <button class="theme-swatch-btn" id="pieceStyle-european" onclick="setPieceStyle('european')">
+                        <span class="swatch-dot" style="background:#2563eb;"></span> 🌍 Avrupa Kodları (K / R / B / P)
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
                 <h2>🧊 Görünüm Boyutu (2D Klasik / 3D Derinlikli Tahta & Taşlar)</h2>
                 <p style="font-size:0.78rem; color:var(--text-muted); margin-bottom:8px;">Tahtayı ve Shogi taşlarını perspektifli 3D ahşap blok görünümünde veya düz 2D turnuva görünümünde kullanabilirsin:</p>
                 <div class="theme-grid">
@@ -2400,6 +2433,7 @@ const DEFAULT_USER = {
         appTheme: "default",
         boardTheme: "kaya",
         pieceTheme: "contrast",
+        pieceStyle: "japanese",
         board3D: false,
         camRx: 24,
         camRz: 0,
@@ -2859,6 +2893,51 @@ function setBoardTheme(boardName) {
     saveUserProfile();
 }
 
+
+const EURO_PIECE_CODES = {
+    K: { base: "K",  promo: "K",  label: "Şah" },
+    R: { base: "R",  promo: "+R", label: "Ejderha" },
+    B: { base: "B",  promo: "+B", label: "At-Fil" },
+    G: { base: "G",  promo: "G",  label: "Altın" },
+    S: { base: "S",  promo: "+S", label: "Terfi-G" },
+    N: { base: "N",  promo: "+N", label: "Terfi-A" },
+    L: { base: "L",  promo: "+L", label: "Terfi-M" },
+    P: { base: "P",  promo: "+P", label: "Tokin" }
+};
+
+function getDisplayPieceLabel(piece) {
+    const def = PIECE_DEFS[piece.type];
+    const isEuro = (typeof userProfile !== "undefined" && userProfile.prefs && userProfile.prefs.pieceStyle === "european")
+        || document.body.getAttribute("data-piece-style") === "european";
+
+    if (!isEuro) {
+        const kanji = piece.promoted
+            ? def.promoKanji
+            : (piece.type === "K" && piece.owner === "sente" ? def.kanjiSente : def.kanji);
+        const subLabel = piece.promoted ? def.promoName.split(" ")[0] : def.name;
+        return { main: kanji, sub: subLabel };
+    }
+
+    const eu = EURO_PIECE_CODES[piece.type] || { base: piece.type, promo: "+" + piece.type, label: def.name };
+    const main = piece.promoted ? eu.promo : eu.base;
+    const sub = piece.promoted ? eu.label : def.name.split(" ")[0];
+    return { main, sub };
+}
+
+function setPieceStyle(styleName) {
+    SoundEngine.playSelect();
+    const chosen = styleName === "european" ? "european" : "japanese";
+    document.body.setAttribute("data-piece-style", chosen);
+    if (typeof userProfile !== "undefined" && userProfile.prefs) {
+        userProfile.prefs.pieceStyle = chosen;
+    }
+    document.querySelectorAll("[id^='pieceStyle-']").forEach(btn => btn.classList.remove("active"));
+    const activeBtn = document.getElementById("pieceStyle-" + chosen);
+    if (activeBtn) activeBtn.classList.add("active");
+    saveUserProfile();
+    if (typeof renderBoard === "function") renderBoard();
+}
+
 function setPieceTheme(pieceThemeName) {
     SoundEngine.playSelect();
     document.body.setAttribute("data-piece-theme", pieceThemeName);
@@ -3066,6 +3145,11 @@ function applyUserPreferencesToUI() {
     document.body.setAttribute("data-app-theme", p.appTheme);
     document.body.setAttribute("data-board-theme", p.boardTheme);
     document.body.setAttribute("data-piece-theme", p.pieceTheme || "contrast");
+    const pStyle = p.pieceStyle || "japanese";
+    document.body.setAttribute("data-piece-style", pStyle);
+    document.querySelectorAll("[id^='pieceStyle-']").forEach(btn => btn.classList.remove("active"));
+    const psBtn = document.getElementById("pieceStyle-" + pStyle);
+    if (psBtn) psBtn.classList.add("active");
     const bgStyle = p.bgStyle || "fuji_sakura";
     document.body.setAttribute("data-bg-style", bgStyle);
     if (bgStyle === "custom" && p.customBgData) {
@@ -4767,13 +4851,12 @@ function renderBoard() {
                 const visualOwner = flipBoard ? (p.owner === "sente" ? "gote" : "sente") : p.owner;
                 koma.className = `koma ${visualOwner} ${p.promoted ? "promoted" : ""}`;
                 
-                let kanji = p.promoted ? def.promoKanji : (p.type === "K" && p.owner === "sente" ? def.kanjiSente : def.kanji);
-                let subLabel = p.promoted ? def.promoName.split(" ")[0] : def.name;
+                const disp = getDisplayPieceLabel(p);
 
                 koma.innerHTML = `
                     <div class="koma-arrows">${getArrowsHTML(p)}</div>
-                    <span class="koma-kanji">${kanji}</span>
-                    ${showRomaji ? `<span class="koma-sub">${subLabel}</span>` : ""}
+                    <span class="koma-kanji">${disp.main}</span>
+                    ${showRomaji ? `<span class="koma-sub">${disp.sub}</span>` : ""}
                 `;
                 cell.appendChild(koma);
             }
