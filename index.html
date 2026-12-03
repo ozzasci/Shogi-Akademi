@@ -1839,6 +1839,33 @@
             box-shadow: 0 0 10px rgba(220, 38, 38, 0.55);
         }
 
+
+        /* ==========================================
+           V28: HIDETCHI / INTERNATIONAL PICTOGRAM PIECE STYLE
+           ========================================== */
+        body[data-piece-style="international"] .koma {
+            padding: 2px;
+        }
+        body[data-piece-style="international"] .koma-kanji {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 74%;
+            height: 68%;
+            margin-top: 2px;
+        }
+        body[data-piece-style="international"] .koma-kanji svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        body[data-piece-style="international"] .koma.promoted .koma-kanji svg {
+            filter: drop-shadow(0 0 2px rgba(220, 38, 38, 0.55));
+        }
+        body[data-piece-style="international"] .koma.gote .koma-kanji svg {
+            /* Gote piece itself rotates 180deg, pictogram rotates with piece */
+        }
+
     </style>
 </head>
 <body class="show-hints" data-app-theme="default" data-board-theme="kaya" data-piece-theme="contrast" data-bg-style="fuji_sakura">
@@ -2460,8 +2487,11 @@
                     <button class="theme-swatch-btn" id="pieceStyle-european" onclick="setPieceStyle('european')">
                         <span class="swatch-dot" style="background:#2563eb;"></span> 🌍 Avrupa Kodları (K / R / B / P)
                     </button>
-                    <button class="theme-swatch-btn" id="pieceStyle-chess" onclick="setPieceStyle('chess')" style="grid-column: span 2;">
-                        <span class="swatch-dot" style="background:linear-gradient(135deg, #f8fafc, #334155);"></span> ♟️ Satranç Taşı Görünümü (♔ / ♖ / ♗ / Özel Shogi Taşları)
+                    <button class="theme-swatch-btn" id="pieceStyle-chess" onclick="setPieceStyle('chess')">
+                        <span class="swatch-dot" style="background:linear-gradient(135deg, #f8fafc, #334155);"></span> ♟️ Satranç Taşları (Yuvarlak)
+                    </button>
+                    <button class="theme-swatch-btn" id="pieceStyle-international" onclick="setPieceStyle('international')">
+                        <span class="swatch-dot" style="background:linear-gradient(135deg, #e5b87b, #1c1917);"></span> 🛡️ Uluslararası Piktogram (Koma İkon)
                     </button>
                 </div>
             </div>
@@ -3076,11 +3106,121 @@ const CHESS_PIECE_GLYPHS = {
     P: { base: "♙", promo: "♛", label: "Tokin" }
 };
 
+
+function getInternationalPictogramSVG(pieceType, isPromoted) {
+    const fg = isPromoted ? "#dc2626" : "#111827";
+    const hi = isPromoted ? "#fef08a" : "#ffffff";
+
+    // Promoted Gold-general shape for S, N, L, P (or promoted R/B)
+    const goldCrown = `
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M16 48 L22 26 L32 34 L42 26 L48 48 Z" fill="${fg}"/>
+            <polygon points="32,12 36,21 32,25 28,21" fill="${hi}" stroke="${fg}" stroke-width="2.5"/>
+            <circle cx="19" cy="21" r="3.5" fill="${hi}" stroke="${fg}" stroke-width="2.2"/>
+            <circle cx="45" cy="21" r="3.5" fill="${hi}" stroke="${fg}" stroke-width="2.2"/>
+            <rect x="15" y="49" width="34" height="5" rx="2" fill="${fg}"/>
+        </svg>`;
+
+    const silverMace = `
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="28" y="34" width="8" height="20" rx="2" fill="${fg}"/>
+            <circle cx="32" cy="28" r="9" fill="${hi}" stroke="${fg}" stroke-width="3.2"/>
+            <polygon points="32,8 36,18 28,18" fill="${fg}"/>
+            <polygon points="14,15 23,21 19,26" fill="${fg}"/>
+            <polygon points="50,15 41,21 45,26" fill="${fg}"/>
+            <polygon points="12,31 22,29 21,35" fill="${fg}"/>
+            <polygon points="52,31 42,29 43,35" fill="${fg}"/>
+        </svg>`;
+
+    switch (pieceType) {
+        case "K":
+            return `
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M15 46 C14 33, 21 25, 32 25 C43 25, 50 33, 49 46 Z" fill="${fg}"/>
+                <rect x="30" y="10" width="4" height="14" fill="${fg}"/>
+                <rect x="25" y="14" width="14" height="4" fill="${fg}"/>
+                <path d="M18 35 Q32 30 46 35" stroke="${hi}" stroke-width="2.6" fill="none"/>
+                <path d="M17 42 Q32 38 47 42" stroke="${hi}" stroke-width="2.6" fill="none"/>
+                <rect x="14" y="48" width="36" height="6" rx="2.5" fill="${fg}"/>
+            </svg>`;
+        case "R":
+            if (isPromoted) {
+                return `
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                    <path d="M18 20 L18 11 L25 11 L25 16 L30 16 L30 11 L34 11 L34 16 L39 16 L39 11 L46 11 L46 20 L42 25 L43 44 L21 44 L22 25 Z" fill="${fg}"/>
+                    <polygon points="32,26 37,33 32,40 27,33" fill="${hi}"/>
+                    <rect x="14" y="46" width="36" height="7" rx="2" fill="${fg}"/>
+                </svg>`;
+            }
+            return `
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M18 21 L18 12 L25 12 L25 17 L30 17 L30 12 L34 12 L34 17 L39 17 L39 12 L46 12 L46 21 L42 26 L43 44 L21 44 L22 26 Z" fill="${fg}"/>
+                <line x1="21" y1="26" x2="43" y2="26" stroke="${hi}" stroke-width="2.2"/>
+                <rect x="14" y="46" width="36" height="7" rx="2" fill="${fg}"/>
+            </svg>`;
+        case "B":
+            if (isPromoted) {
+                return `
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                    <circle cx="32" cy="11" r="4" fill="${fg}"/>
+                    <path d="M22 36 C20 26, 25 17, 32 15 C39 17, 44 26, 42 36 Z" fill="${fg}"/>
+                    <line x1="32" y1="20" x2="32" y2="31" stroke="${hi}" stroke-width="2.8"/>
+                    <line x1="27" y1="25.5" x2="37" y2="25.5" stroke="${hi}" stroke-width="2.8"/>
+                    <path d="M13 49 Q32 43 51 49" stroke="${fg}" stroke-width="4" stroke-linecap="round" fill="none"/>
+                    <rect x="19" y="38" width="26" height="5" rx="2" fill="${fg}"/>
+                </svg>`;
+            }
+            return `
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <circle cx="32" cy="11" r="4" fill="${fg}"/>
+                <path d="M22 36 C20 26, 25 17, 32 15 C39 17, 44 26, 42 36 Z" fill="${fg}"/>
+                <line x1="32" y1="20" x2="32" y2="31" stroke="${hi}" stroke-width="2.8"/>
+                <line x1="27" y1="25.5" x2="37" y2="25.5" stroke="${hi}" stroke-width="2.8"/>
+                <rect x="19" y="38" width="26" height="4.5" rx="2" fill="${fg}"/>
+                <path d="M13 49 Q32 44 51 49" stroke="${fg}" stroke-width="3.8" stroke-linecap="round" fill="none"/>
+            </svg>`;
+        case "G":
+            return goldCrown;
+        case "S":
+            return isPromoted ? goldCrown : silverMace;
+        case "N":
+            if (isPromoted) return goldCrown;
+            return `
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <path d="M20 50 L22 36 C18 32, 18 22, 25 15 L27 10 L33 14 C41 15, 46 23, 45 35 L46 50 Z" fill="${fg}"/>
+                <circle cx="27" cy="21" r="2.2" fill="${hi}"/>
+                <path d="M36 18 C40 23, 41 31, 40 39" stroke="${hi}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                <rect x="16" y="50" width="33" height="5" rx="2" fill="${fg}"/>
+            </svg>`;
+        case "L":
+            if (isPromoted) return goldCrown;
+            return `
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <polygon points="32,8 43,34 35,31 35,54 29,54 29,31 21,34" fill="${fg}"/>
+            </svg>`;
+        case "P":
+        default:
+            if (isPromoted) return goldCrown;
+            return `
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+                <polygon points="32,14 42,30 37,30 43,44 21,44 27,30 22,30" fill="${fg}"/>
+                <rect x="19" y="46" width="26" height="5" rx="2" fill="${fg}"/>
+            </svg>`;
+    }
+}
+
 function getDisplayPieceLabel(piece) {
     const def = PIECE_DEFS[piece.type];
     const activeStyle = (typeof userProfile !== "undefined" && userProfile.prefs && userProfile.prefs.pieceStyle)
         || document.body.getAttribute("data-piece-style")
         || "japanese";
+
+    if (activeStyle === "international") {
+        const sub = piece.promoted
+            ? (def.promoName ? def.promoName.split(" ")[0] : def.name)
+            : def.name.split(" ")[0];
+        return { main: getInternationalPictogramSVG(piece.type, !!piece.promoted), sub };
+    }
 
     if (activeStyle === "chess") {
         const ch = CHESS_PIECE_GLYPHS[piece.type] || { base: "♙", promo: "♛", label: def.name };
@@ -3105,7 +3245,7 @@ function getDisplayPieceLabel(piece) {
 
 function setPieceStyle(styleName) {
     SoundEngine.playSelect();
-    const chosen = (styleName === "european" || styleName === "chess") ? styleName : "japanese";
+    const chosen = (styleName === "european" || styleName === "chess" || styleName === "international") ? styleName : "japanese";
     document.body.setAttribute("data-piece-style", chosen);
     if (typeof userProfile !== "undefined" && userProfile.prefs) {
         userProfile.prefs.pieceStyle = chosen;
