@@ -1841,17 +1841,28 @@
 
 
         /* ==========================================
-           V28: HIDETCHI / INTERNATIONAL PICTOGRAM PIECE STYLE
+           V29: CLEAR SENTE VS GOTE INTERNATIONAL PICTOGRAMS
            ========================================== */
         body[data-piece-style="international"] .koma {
             padding: 2px;
+        }
+        body[data-piece-style="international"] .koma.sente {
+            background: linear-gradient(180deg, #ffe8be 0%, #e5ad63 100%);
+            box-shadow: inset 0 0 0 1.5px rgba(255, 251, 235, 0.75), 0 2px 4px rgba(0,0,0,0.45);
+        }
+        body[data-piece-style="international"] .koma.gote {
+            background: linear-gradient(180deg, #cbd5e1 0%, #64748b 100%);
+            box-shadow: inset 0 0 0 1.5px rgba(15, 23, 42, 0.55), 0 2px 4px rgba(0,0,0,0.5);
+        }
+        body[data-piece-style="international"] .koma.gote.promoted {
+            background: linear-gradient(180deg, #fecaca 0%, #991b1b 100%);
         }
         body[data-piece-style="international"] .koma-kanji {
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 74%;
-            height: 68%;
+            width: 76%;
+            height: 70%;
             margin-top: 2px;
         }
         body[data-piece-style="international"] .koma-kanji svg {
@@ -1860,10 +1871,7 @@
             display: block;
         }
         body[data-piece-style="international"] .koma.promoted .koma-kanji svg {
-            filter: drop-shadow(0 0 2px rgba(220, 38, 38, 0.55));
-        }
-        body[data-piece-style="international"] .koma.gote .koma-kanji svg {
-            /* Gote piece itself rotates 180deg, pictogram rotates with piece */
+            filter: drop-shadow(0 0 2px rgba(220, 38, 38, 0.65));
         }
 
     </style>
